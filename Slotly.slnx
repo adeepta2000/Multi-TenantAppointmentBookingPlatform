@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Slotly.Api/Slotly.Api.csproj" />
+    <Project Path="src/Slotly.Application/Slotly.Application.csproj" />
+    <Project Path="src/Slotly.Domain/Slotly.Domain.csproj" />
+    <Project Path="src/Slotly.Infrastructure/Slotly.Infrastructure.csproj" />
+    <Project Path="src/Slotly.Shared/Slotly.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Slotly.Application.Tests/Slotly.Application.Tests.csproj" />
+    <Project Path="tests/Slotly.ArchitectureTests/Slotly.ArchitectureTests.csproj" />
+    <Project Path="tests/Slotly.Domain.Tests/Slotly.Domain.Tests.csproj" />
+    <Project Path="tests/Slotly.IntegrationTests/Slotly.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

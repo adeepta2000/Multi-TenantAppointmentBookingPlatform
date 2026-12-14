@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domain depends on nothing but the pure shared kernel: no EF Core, no ASP.NET Core, no packages. -->
+  <PropertyGroup>
+    <RootNamespace>Slotly.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Slotly.Shared\Slotly.Shared.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared kernel: pure C#, no framework or package dependencies. Domain may reference it. -->
+  <PropertyGroup>
+    <RootNamespace>Slotly.Shared</RootNamespace>
+  </PropertyGroup>
+</Project>
