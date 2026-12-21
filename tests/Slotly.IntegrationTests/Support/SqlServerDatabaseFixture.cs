@@ -103,9 +103,8 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         {
             await platform.Database.MigrateAsync();
 
-            var plan = Plan.Create("starter", "Starter", 19m, 190m, "USD", trialDays: 14);
-            platform.Plans.Add(plan);
-            await platform.SaveChangesAsync();
+            // Seeded by the migration: the plan self-serve signups start on.
+            var plan = await platform.Plans.SingleAsync(p => p.Code == Plan.StarterCode);
 
             var now = DateTimeOffset.UtcNow;
             var trialEnd = now.UtcDateTime.AddDays(14);

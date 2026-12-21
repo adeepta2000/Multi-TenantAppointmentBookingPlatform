@@ -9,7 +9,7 @@ namespace Slotly.ArchitectureTests.Identity;
 
 /// <summary>
 /// The two identity systems (tenant users and platform users) stay separate, and tenant emails are unique
-/// PER TENANT, never globally (CLAUDE.md "Identity conventions"). A global unique index on TenantUsers.Email
+/// PER TENANT, never globally (spec §3.2, TenantUsers and PlatformUsers). A global unique index on TenantUsers.Email
 /// would silently break the same person working at two businesses.
 /// </summary>
 public sealed class IdentitySchemaArchitectureTests

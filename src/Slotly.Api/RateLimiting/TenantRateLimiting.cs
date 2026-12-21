@@ -40,6 +40,9 @@ public sealed class RateLimitingOptions
     /// <summary>Platform-staff sign-in attempts, per client IP.</summary>
     public LimitOptions PlatformLogin { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
 
+    /// <summary>Signup and slug checks, per client IP: a real owner signs up once, a script signs up thousands.</summary>
+    public LimitOptions Signup { get; set; } = new() { PermitLimit = 30, WindowSeconds = 600 };
+
     public sealed class LimitOptions
     {
         public int PermitLimit { get; set; }
@@ -61,6 +64,9 @@ public static class TenantRateLimitingSetup
 
     /// <summary>Endpoint policy for platform sign-in, partitioned by client IP.</summary>
     public const string PlatformLoginPolicy = "platform-login";
+
+    /// <summary>Endpoint policy for signup and slug-availability checks, partitioned by client IP.</summary>
+    public const string SignupPolicy = "signup";
 
     /// <summary>The route value naming the tenant in sign-in routes.</summary>
     public const string TenantRouteValue = "tenant";
@@ -110,6 +116,13 @@ public static class TenantRateLimitingSetup
                 var limit = context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value.PlatformLogin.ToLimit();
                 var client = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
                 return RateLimitPartition.GetSlidingWindowLimiter($"login:platform:{client}", _ => SlidingWindow(limit));
+            });
+
+            limiter.AddPolicy(SignupPolicy, context =>
+            {
+                var limit = context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value.Signup.ToLimit();
+                var client = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                return RateLimitPartition.GetSlidingWindowLimiter($"signup:{client}", _ => SlidingWindow(limit));
             });
 
             limiter.OnRejected = (rejected, _) => WriteRejectionAsync(rejected.HttpContext, rejected.Lease);

@@ -14,6 +14,9 @@ public static class SlotlyPolicies
     /// <summary>Any signed-in platform user (platform token only: never a tenant token).</summary>
     public const string Platform = "platform";
 
+    /// <summary>Platform super-admins: tenant lifecycle actions (suspend, reinstate).</summary>
+    public const string PlatformSuperAdmin = "platform-super-admin";
+
     /// <summary>Platform users who may impersonate a tenant.</summary>
     public const string PlatformImpersonate = "platform-impersonate";
 
@@ -195,6 +198,9 @@ public static class AuthorizationSetup
 
             options.AddPolicy(SlotlyPolicies.TenantUser, TenantUserPolicy().Build());
             options.AddPolicy(SlotlyPolicies.Platform, PlatformPolicy().Build());
+            options.AddPolicy(
+                SlotlyPolicies.PlatformSuperAdmin,
+                PlatformPolicy().RequireClaim(SlotlyClaims.PlatformRole, nameof(PlatformRole.SuperAdmin)).Build());
             options.AddPolicy(
                 SlotlyPolicies.PlatformImpersonate,
                 PlatformPolicy().RequireClaim(SlotlyClaims.PlatformRole, nameof(PlatformRole.SuperAdmin), nameof(PlatformRole.Support)).Build());

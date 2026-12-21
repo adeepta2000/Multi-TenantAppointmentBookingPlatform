@@ -59,6 +59,9 @@ public sealed class TenantHostClassifier
             StringComparer.Ordinal);
     }
 
+    /// <summary>The public booking page of a slug: <c>https://{slug}.slotly.app</c>.</summary>
+    public string BookingPageUrl(string slug) => $"https://{slug}{_rootSuffix}";
+
     public HostClassification Classify(string? rawHost)
     {
         var host = rawHost?.Trim().TrimEnd('.').ToLowerInvariant();

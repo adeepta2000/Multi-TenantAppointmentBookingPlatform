@@ -13,7 +13,7 @@ using static ArchUnitNET.Fluent.ArchRuleDefinition;
 namespace Slotly.ArchitectureTests.Layering;
 
 /// <summary>
-/// Clean layering (CLAUDE.md, Solution structure): Domain &lt;- Application &lt;- Infrastructure &lt;- Api.
+/// Clean layering inside the modular monolith: Domain &lt;- Application &lt;- Infrastructure &lt;- Api.
 /// Domain depends on nothing: no EF Core, no ASP.NET Core, no Redis, no Hangfire.
 /// </summary>
 public sealed class LayeringArchitectureTests

@@ -2,7 +2,6 @@
 # Project-specific (kept local, not committed — by request)
 # ---------------------------------------------------------------
 docs/spec.md
-CLAUDE.md
 
 # ---------------------------------------------------------------
 # Secrets and local configuration
@@ -16,7 +15,6 @@ secrets.json
 *.pfx
 *.pem
 *.key
-.claude/settings.local.json
 
 # ---------------------------------------------------------------
 # .NET
@@ -124,3 +122,6 @@ blob-report/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local branding uploads (LocalBrandingAssetStore)
+App_Data/

@@ -1,4 +1,6 @@
 using System.Collections.Frozen;
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 using Slotly.Domain.Common;
 
@@ -58,6 +60,57 @@ public static partial class TenantSlug
 
         return value;
     }
+
+    /// <summary>True when <paramref name="slug"/> passes every rule (shape, length, reserved words).</summary>
+    public static bool IsValid(string? slug, out string normalized, out DomainException? error)
+    {
+        try
+        {
+            normalized = Normalize(slug);
+            error = null;
+            return true;
+        }
+        catch (DomainException ex)
+        {
+            normalized = slug?.Trim().ToLowerInvariant() ?? string.Empty;
+            error = ex;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// A slug candidate from a business name: "Nadia's Hair &amp; Beauty" → "nadias-hair-beauty". Accents are
+    /// folded to ASCII. A name with no Latin letters or digits (a Bangla name, say) falls back to the business
+    /// type, and the caller adds a random suffix. The result may still be reserved or taken: callers check.
+    /// </summary>
+    public static string Suggest(string businessName, BusinessType businessType)
+    {
+        var folded = new StringBuilder();
+        foreach (var c in (businessName ?? string.Empty).Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark || c is '\'' or '\u2019')
+            {
+                continue;
+            }
+
+            var lower = char.ToLowerInvariant(c);
+            folded.Append(lower is (>= 'a' and <= 'z') or (>= '0' and <= '9') ? lower : '-');
+        }
+
+        var slug = CollapseHyphens().Replace(folded.ToString(), "-").Trim('-');
+        if (slug.Length > SuggestedMaxLength)
+        {
+            slug = slug[..SuggestedMaxLength].TrimEnd('-');
+        }
+
+        return slug.Length >= MinLength ? slug : businessType.ToString().ToLowerInvariant();
+    }
+
+    /// <summary>Leaves room for a "-xxxx" suffix inside <see cref="MaxLength"/>.</summary>
+    public const int SuggestedMaxLength = MaxLength - 10;
+
+    [GeneratedRegex("-{2,}", RegexOptions.CultureInvariant)]
+    private static partial Regex CollapseHyphens();
 
     [GeneratedRegex("^[a-z0-9][a-z0-9-]*[a-z0-9]$", RegexOptions.CultureInvariant)]
     private static partial Regex Shape();

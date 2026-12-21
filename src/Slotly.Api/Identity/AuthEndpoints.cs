@@ -1,5 +1,6 @@
 using Slotly.Api.Errors;
 using Slotly.Api.RateLimiting;
+using Slotly.Api.Tenancy;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Application.Identity;
 using Slotly.Domain.Common;
@@ -17,7 +18,10 @@ public sealed record AcceptInvitationRequest(string? Token, string? FirstName, s
 
 public sealed record AcceptInvitationResponse(string UserId);
 
-/// <summary>An access token (15 minutes) and a rotating refresh token (7 days). The refresh token is shown once.</summary>
+/// <summary>
+/// An access token (15 minutes) and a rotating refresh token (7 days). The refresh token is shown once,
+/// and is empty here when the client asked for cookie mode (<see cref="BrowserSession"/>).
+/// </summary>
 public sealed record TokenResponse(
     string TokenType,
     string AccessToken,
@@ -48,12 +52,15 @@ public static class AuthEndpoints
 
         auth.MapPost($"/tenants/{{{TenantRateLimitingSetup.TenantRouteValue}}}/login", LoginAsync)
             .RequireRateLimiting(TenantRateLimitingSetup.TenantLoginPolicy)
+            .AllowedWhileReadOnly() // a suspended business's owner must still sign in to read their data (BR-13)
             .WithSummary("Sign in to one business. Returns a 15-minute access token and a 7-day refresh token.");
 
         auth.MapPost("/refresh", RefreshAsync)
+            .AllowedWhileReadOnly()
             .WithSummary("Rotate a refresh token. Reusing a spent refresh token revokes its whole family.");
 
         auth.MapPost("/logout", LogoutAsync)
+            .AllowedWhileReadOnly()
             .WithSummary("Sign out: revoke the refresh token's family. Always 204.");
 
         auth.MapPost("/invitations/accept", AcceptInvitationAsync)
@@ -84,33 +91,45 @@ public static class AuthEndpoints
         var result = await http.RequestServices.GetRequiredService<TenantAuthService>()
             .LoginAsync(bound.PublicId, body.Email, body.Password, RemoteIp(http), ct);
 
-        return result.IsOk ? TypedResults.Ok(TokenResponse.From(result.Value!, clock.GetUtcNow())) : ApiProblems.InvalidCredentials();
+        return result.IsOk
+            ? TypedResults.Ok(BrowserSession.Deliver(http, TokenResponse.From(result.Value!, clock.GetUtcNow())))
+            : ApiProblems.InvalidCredentials();
     }
 
     private static async Task<IResult> RefreshAsync(RefreshRequest body, HttpContext http, ITenantResolver resolver, TimeProvider clock, CancellationToken ct)
     {
-        var bound = await BindTokenTenantAsync(http, resolver, body.RefreshToken, "Refresh token", ct);
+        // The body wins; a browser in cookie mode sends an empty body and the httpOnly cookie instead.
+        var refreshToken = BrowserSession.RefreshTokenFrom(http, body.RefreshToken);
+        var bound = await BindTokenTenantAsync(http, resolver, refreshToken, "Refresh token", ct);
         if (bound is null)
         {
+            BrowserSession.Clear(http);
             return ApiProblems.From(Application.Common.Result<TokenPair>.Unauthorized(AuthFailureCodes.InvalidToken));
         }
 
         var result = await http.RequestServices.GetRequiredService<TenantAuthService>()
-            .RefreshAsync(bound.PublicId, body.RefreshToken!, RemoteIp(http), ct);
+            .RefreshAsync(bound.PublicId, refreshToken!, RemoteIp(http), ct);
+
+        if (!result.IsOk)
+        {
+            BrowserSession.Clear(http);
+        }
 
         // A reused token and an unknown one get the same answer; the reuse is in the security log.
         return result.IsOk
-            ? TypedResults.Ok(TokenResponse.From(result.Value!, clock.GetUtcNow()))
+            ? TypedResults.Ok(BrowserSession.Deliver(http, TokenResponse.From(result.Value!, clock.GetUtcNow())))
             : ApiProblems.From(Application.Common.Result<TokenPair>.Unauthorized(AuthFailureCodes.InvalidToken));
     }
 
     private static async Task<IResult> LogoutAsync(RefreshRequest body, HttpContext http, ITenantResolver resolver, CancellationToken ct)
     {
-        if (await BindTokenTenantAsync(http, resolver, body.RefreshToken, "Refresh token", ct) is not null)
+        var refreshToken = BrowserSession.RefreshTokenFrom(http, body.RefreshToken);
+        if (await BindTokenTenantAsync(http, resolver, refreshToken, "Refresh token", ct) is not null)
         {
-            await http.RequestServices.GetRequiredService<TenantAuthService>().LogoutAsync(body.RefreshToken!, ct);
+            await http.RequestServices.GetRequiredService<TenantAuthService>().LogoutAsync(refreshToken!, ct);
         }
 
+        BrowserSession.Clear(http);
         return TypedResults.NoContent();
     }
 

@@ -6,7 +6,7 @@ namespace Slotly.ArchitectureTests.TenantIsolation;
 
 /// <summary>
 /// IgnoreQueryFilters() switches off tenant isolation for a query. It is BANNED everywhere except an
-/// explicitly named set of platform-admin files (CLAUDE.md Rule 1).
+/// explicitly named set of platform-admin files (BR-01, spec §2.2).
 /// <para>
 /// The scan parses every C# file in the repository with Roslyn and looks for the identifier itself,
 /// so it catches extension calls, static calls (<c>EntityFrameworkQueryableExtensions.IgnoreQueryFilters(q)</c>),

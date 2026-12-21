@@ -1,7 +1,7 @@
 namespace Slotly.Domain.Common;
 
 /// <summary>
-/// Marks an entity as tenant-scoped data (BR-01, CLAUDE.md Rule 1).
+/// Marks an entity as tenant-scoped data (BR-01, spec §2.2).
 /// <para>
 /// Implementing this interface is the ONLY thing a developer does to make an entity tenant-isolated.
 /// Persistence then applies, by convention and without exception:

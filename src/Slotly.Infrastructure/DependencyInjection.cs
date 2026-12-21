@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Slotly.Application.Abstractions.Storage;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Infrastructure.Persistence;
 using Slotly.Infrastructure.Persistence.Connections;
 using Slotly.Infrastructure.Identity;
 using Slotly.Infrastructure.Persistence.Interceptors;
+using Slotly.Infrastructure.Storage;
 using Slotly.Infrastructure.Tenancy;
 
 namespace Slotly.Infrastructure;
@@ -40,6 +42,7 @@ public static class DependencyInjection
 
         AddTenantResolution(services, configuration);
         AddIdentity(services);
+        AddTenancy(services, configuration);
 
         return services;
     }
@@ -62,6 +65,22 @@ public static class DependencyInjection
         services.AddScoped<ImpersonationService>();
     }
 
+    private static void AddTenancy(IServiceCollection services, IConfiguration configuration)
+    {
+        var brandingRoot = configuration[$"{BrandingStorageOptions.Section}:{nameof(BrandingStorageOptions.RootPath)}"] is { Length: > 0 } root
+            ? root
+            : new BrandingStorageOptions().RootPath;
+        services.AddSingleton<IBrandingAssetStore>(sp => new LocalBrandingAssetStore(brandingRoot, sp.GetRequiredService<TimeProvider>()));
+
+        // Provisioning creates its own scope (it is where a tenant is born); the rest run in the request's
+        // scope, after its tenant is bound.
+        services.AddSingleton<TenantProvisioningService>();
+        services.AddScoped<TenantAdministrationService>();
+        services.AddScoped<TenantLifecycleService>();
+        services.AddScoped<TenantDataPurger>();
+        services.AddScoped<TenantDataExporter>();
+    }
+
     /// <summary>True when a Redis connection string is configured (the L2 for every cache).</summary>
     public static bool HasRedis(IConfiguration configuration) =>
         !string.IsNullOrWhiteSpace(configuration.GetConnectionString("Redis"));
@@ -81,6 +100,8 @@ public static class DependencyInjection
 
         services.AddHybridCache();
         services.AddSingleton<ITenantResolutionStore, TenantResolutionStore>();
-        services.AddSingleton<ITenantResolver, CachedTenantResolver>();
+        services.AddSingleton<CachedTenantResolver>();
+        services.AddSingleton<ITenantResolver>(sp => sp.GetRequiredService<CachedTenantResolver>());
+        services.AddSingleton<ITenantResolutionCache>(sp => sp.GetRequiredService<CachedTenantResolver>());
     }
 }

@@ -4,7 +4,7 @@ namespace Slotly.Domain.Common;
 
 /// <summary>
 /// Time zones are IANA ids (<c>Asia/Dhaka</c>, <c>Europe/London</c>): never a fixed offset and never a
-/// Windows zone name (CLAUDE.md Rule 2).
+/// Windows zone name (BR-06, spec §2.4).
 /// </summary>
 public static partial class IanaTimeZone
 {

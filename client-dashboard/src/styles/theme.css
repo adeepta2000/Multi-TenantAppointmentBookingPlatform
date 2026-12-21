@@ -1,0 +1,218 @@
+@import 'tailwindcss';
+
+/*
+ * Slotly dashboard theme: design 09 · Grape Lime (docs/spec.md §4.2, final as of 11 December 2026).
+ *
+ * Every value here is copied from §4.2. Do not invent colours, fonts or radii: add a token to the spec
+ * first, then here. Tokens live in this app's own theme file and are not shared as UI code with
+ * /client-booking (spec §2.1: two frontends, deployed separately).
+ *
+ * WHY THESE FONTS, AND WHY NOT A NEUTRAL FACE
+ * An earlier baseline used Geist on a neutral grey/indigo palette, on the argument that a white-label
+ * tool must not impose a personality on a dental clinic. That argument is right, but it belongs to the
+ * BOOKING PAGE, which is the tenant's shopfront and carries the tenant's colour (§4.1, §4.3). The
+ * dashboard is Slotly's own product and gets Slotly's own confident voice: Outfit for headings and big
+ * numbers, Inter for everything a receptionist reads all day. The neutral baseline was rejected as too
+ * plain when Grape Lime was chosen.
+ *
+ * Contrast (measured, §4.2): ink on canvas 16.9:1, muted on surface 6.5:1, white on primary 7.1:1,
+ * lime-tint text 6.5:1, sidebar links 11:1, active nav 9.7:1. Any NEW text pair must reach 4.5:1;
+ * one that does not is a bug.
+ */
+
+@theme {
+  /* Tailwind's own palette is switched off, so an off-spec colour fails the build instead of shipping. */
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-white: #ffffff;
+
+  /* Neutrals */
+  --color-canvas: #faf8ff; /* page background */
+  --color-surface: #ffffff; /* cards, drawers, inputs, popovers */
+  --color-ink: #1e1036; /* headings and body text */
+  --color-ink-muted: #61597a; /* secondary text, labels */
+  --color-rule: #ece6fa; /* borders, dividers, grid lines */
+
+  /* Sidebar */
+  --color-sidebar: #2e1065;
+  --color-sidebar-ink: #ffffff;
+  --color-sidebar-text: #ddd6fe;
+  --color-nav-active: #a3e635;
+  --color-nav-active-ink: #1a2e05;
+  /* Platform super-admin uses a darker sidebar so staff always know they are not inside a tenant. */
+  --color-sidebar-platform: #1a0820;
+
+  /* Primary: the gradient is --primary below; this is the single-colour fallback for links, focus
+     rings and selected borders. */
+  --color-primary-solid: #6d28d9;
+  --color-primary-deep: #4c1d95;
+
+  /* Tints (background / text pairs) */
+  --color-accent-soft: #ecfccb;
+  --color-accent-soft-ink: #3f6212;
+  --color-violet-soft: #ede9fe;
+  --color-violet-soft-ink: #6d28d9;
+  --color-pink-soft: #fce7f3;
+  --color-pink-soft-ink: #9d174d;
+
+  --color-chart: #7c3aed;
+  --color-now-line: #4d7c0f;
+
+  /* Booking status. These carry meaning, appear on every calendar block, and are never re-themed. */
+  --color-status-pending: #a16207; /* awaiting deposit */
+  --color-status-confirmed: #1d4ed8;
+  --color-status-checkedin: #0e7490;
+  --color-status-completed: #15803d;
+  --color-status-cancelled: #71717a; /* also 40% opacity with a strike */
+  --color-status-noshow: #b91c1c;
+
+  /* Service tints for calendar blocks, assigned per service in this order (background / text). */
+  --color-service-1: #d9f99d;
+  --color-service-1-ink: #1a2e05;
+  --color-service-2: #ddd6fe;
+  --color-service-2-ink: #3b0764;
+  --color-service-3: #fbcfe8;
+  --color-service-3-ink: #831843;
+  --color-service-4: #a5f3fc;
+  --color-service-4-ink: #164e63;
+
+  /* Type. Noto Sans Bengali is the fallback for ৳ and Bangla text. */
+  --font-display: 'Outfit Variable', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+  /* Booking references and API keys use the system monospace stack. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Scale 11/12/13/14/16/18/20/24/28/30: body 14, calendar labels 12, card titles 18, page titles 28,
+     stat values 30. Tailwind's default sizes are replaced so only these exist. */
+  --text-*: initial;
+  --text-11: 11px;
+  --text-11--line-height: 16px;
+  --text-12: 12px;
+  --text-12--line-height: 16px;
+  --text-13: 13px;
+  --text-13--line-height: 18px;
+  --text-14: 14px;
+  --text-14--line-height: 20px;
+  --text-16: 16px;
+  --text-16--line-height: 24px;
+  --text-18: 18px;
+  --text-18--line-height: 26px;
+  --text-20: 20px;
+  --text-20--line-height: 28px;
+  --text-24: 24px;
+  --text-24--line-height: 32px;
+  --text-28: 28px;
+  --text-28--line-height: 36px;
+  --text-30: 30px;
+  --text-30--line-height: 38px;
+
+  /* Density: 4px base, so p-1 = 4px, p-8 = 32px (page padding), gap-5 = 20px (card gaps). */
+  --spacing: 4px;
+
+  /* Shape */
+  --radius-*: initial;
+  --radius-card: 20px; /* cards, drawers, panels */
+  --radius-control: 14px; /* buttons, inputs, nav items, icon tiles */
+  --radius-pill: 999px; /* chips, status pills, segmented controls */
+
+  /* Depth: soft violet shadows instead of hard borders. */
+  --shadow-*: initial;
+  --shadow-card: 0 2px 4px rgba(76, 29, 149, 0.05), 0 14px 32px -14px rgba(76, 29, 149, 0.2);
+  --shadow-button: 0 12px 22px -10px rgba(109, 40, 217, 0.75);
+  --shadow-hero: 0 18px 36px -14px rgba(76, 29, 149, 0.6);
+}
+
+:root {
+  --primary: linear-gradient(135deg, #6d28d9, #4c1d95);
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --row-hour: 60px; /* calendar hour rows: a 15-minute block is a legible 15px */
+  --row-list: 40px; /* list rows */
+  --row-list-compact: 32px; /* list rows, compact toggle */
+}
+
+@utility bg-primary {
+  background-image: var(--primary);
+  color: var(--color-white);
+}
+
+@utility h-row-hour {
+  height: var(--row-hour);
+}
+@utility h-row-list {
+  height: var(--row-list);
+}
+@utility h-row-list-compact {
+  height: var(--row-list-compact);
+}
+@utility w-sidebar {
+  width: var(--sidebar-width);
+}
+
+/* Times, prices, durations and counts line up: tabular figures on every numeric cell. Anything else
+   numeric takes the .num class (or Tailwind's tabular-nums). */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+  }
+
+  td,
+  th,
+  time,
+  output,
+  data,
+  input[type='number'],
+  input[type='time'],
+  [data-numeric] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary-solid);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-violet-soft);
+    color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Buffers render as a hatched strip (§4.5 calendar and duration visualiser), in the rule colour. */
+@utility hatched {
+  background-color: var(--color-surface);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-rule) 0 6px,
+    transparent 6px 12px
+  );
+}

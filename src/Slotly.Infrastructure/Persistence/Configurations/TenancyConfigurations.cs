@@ -36,6 +36,8 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         b.Property(t => t.LogoPath).HasMaxLength(500);
         b.Property(t => t.FaviconPath).HasMaxLength(500);
         b.Property(t => t.BookingPageStyle).HasColumnType("tinyint");
+        b.Property(t => t.TimeFormat).HasColumnType("tinyint").HasDefaultValue(TimeFormat.TwelveHour).HasSentinel((TimeFormat)0);
+        b.Property(t => t.DateFormat).HasColumnType("tinyint").HasDefaultValue(DateFormat.DayMonthYear).HasSentinel((DateFormat)0);
         b.Property(t => t.RowVersion).IsRowVersion();
 
         b.HasOne<Plan>().WithMany().HasForeignKey(t => t.PlanId).OnDelete(DeleteBehavior.Restrict);
@@ -109,5 +111,21 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
         b.HasIndex(p => p.Code).IsUnique();
         b.Property(p => p.Name).HasMaxLength(100).IsRequired();
         b.Property(p => p.CurrencyCode).HasMaxLength(3).IsFixedLength().IsUnicode(false).IsRequired();
+
+        // The plan every self-serve signup starts its trial on (FR-1.1, FR-2.6). Limits and features
+        // arrive with billing in phase 9; until then the trial length is all a plan decides.
+        b.HasData(new
+        {
+            Id = Plan.StarterId,
+            Code = Plan.StarterCode,
+            Name = "Starter",
+            MonthlyPrice = 19m,
+            AnnualPrice = 190m,
+            CurrencyCode = "USD",
+            IsPublic = true,
+            DisplayOrder = 1,
+            TrialDays = 14,
+            CreatedAtUtc = new DateTime(2026, 12, 21, 0, 0, 0, DateTimeKind.Utc),
+        });
     }
 }

@@ -5,7 +5,7 @@ using Slotly.ArchitectureTests.Support;
 namespace Slotly.ArchitectureTests.TenantIsolation;
 
 /// <summary>
-/// Raw SQL bypasses the global query filters (CLAUDE.md Rule 1). The layer-3 model test cannot see it:
+/// Raw SQL bypasses the global query filters (BR-01, spec §2.2). The layer-3 model test cannot see it:
 /// it inspects the EF model, and raw SQL never goes through the model. So this scan guards it instead.
 /// <para>
 /// Banned in production code (<c>src/</c>) outside the allow-list: EF's non-composable raw SQL

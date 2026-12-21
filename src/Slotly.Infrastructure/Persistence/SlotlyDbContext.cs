@@ -3,7 +3,9 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Domain.Billing;
 using Slotly.Domain.Identity;
+using Slotly.Domain.Notifications;
 using Slotly.Domain.Platform;
+using Slotly.Domain.Scheduling;
 using Slotly.Domain.Tenancy;
 using Slotly.Domain.Throwaway;
 using Slotly.Infrastructure.Persistence.TenantIsolation;
@@ -34,6 +36,21 @@ public sealed class SlotlyDbContext(DbContextOptions<SlotlyDbContext> options, I
     public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Permission> Permissions => Set<Permission>();
+
+    // Scheduling configuration (tenant-scoped)
+    public DbSet<Location> Locations => Set<Location>();
+    public DbSet<BusinessHours> BusinessHours => Set<BusinessHours>();
+    public DbSet<ServiceCategory> ServiceCategories => Set<ServiceCategory>();
+    public DbSet<Service> Services => Set<Service>();
+    public DbSet<ServiceLocation> ServiceLocations => Set<ServiceLocation>();
+    public DbSet<StaffMember> StaffMembers => Set<StaffMember>();
+    public DbSet<StaffService> StaffServices => Set<StaffService>();
+    public DbSet<StaffSchedule> StaffSchedules => Set<StaffSchedule>();
+    public DbSet<BookingPolicy> BookingPolicies => Set<BookingPolicy>();
+
+    // Notifications (tenant-scoped)
+    public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();
+    public DbSet<NotificationSetting> NotificationSettings => Set<NotificationSetting>();
 
     // Platform (NOT tenant-scoped: Slotly's own staff and their audit trail)
     public DbSet<PlatformUser> PlatformUsers => Set<PlatformUser>();

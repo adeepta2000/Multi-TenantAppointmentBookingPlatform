@@ -42,6 +42,7 @@ public static class TeamEndpoints
             .WithSummary("The signed-in user: roles, permissions, FR-9.6 staff scope, and any active impersonation (for the banner).");
 
         api.MapPost("/me/impersonation/end", EndOwnImpersonationAsync).RequireAuthorization(SlotlyPolicies.TenantUser)
+            .AllowedWhileReadOnly()
             .WithSummary("End the impersonation this token belongs to (the banner's 'End session' button).");
 
         api.MapGet("/users", async (TenantDirectoryService team, CancellationToken ct) => TypedResults.Ok(await team.ListUsersAsync(ct)))

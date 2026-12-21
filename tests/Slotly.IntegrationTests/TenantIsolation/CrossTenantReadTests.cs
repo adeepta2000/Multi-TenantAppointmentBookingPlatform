@@ -82,7 +82,7 @@ public sealed class CrossTenantReadTests(SqlServerDatabaseFixture db)
     public async Task FromSql_is_composed_with_the_tenant_filter()
     {
         // FromSql on a DbSet is still filtered: EF wraps the raw SQL and applies the query filter.
-        // (ExecuteSql, Dapper and views are NOT: those must carry TenantId by hand - CLAUDE.md Rule 1.)
+        // (ExecuteSql, Dapper and views are NOT: those must carry TenantId by hand - BR-01, spec §2.2.)
         await using var asA = db.CreateContext(db.TenantA);
 
         var rows = await asA.ProbeCustomers.FromSql($"SELECT * FROM ProbeCustomers").ToListAsync(Ct);

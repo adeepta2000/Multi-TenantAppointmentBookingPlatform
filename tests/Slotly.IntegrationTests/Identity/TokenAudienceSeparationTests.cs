@@ -7,7 +7,7 @@ namespace Slotly.IntegrationTests.Identity;
 
 /// <summary>
 /// Tenant users and platform staff are two identity systems with two token audiences, two token types
-/// and two signing keys (CLAUDE.md "Identity conventions"). A tenant token must NEVER authenticate a
+/// and two signing keys (spec §3.2, TenantUsers and PlatformUsers). A tenant token must NEVER authenticate a
 /// platform endpoint, and a platform token must NEVER authenticate a tenant endpoint. Both directions,
 /// with genuine tokens and with forgeries that mix the two.
 /// </summary>

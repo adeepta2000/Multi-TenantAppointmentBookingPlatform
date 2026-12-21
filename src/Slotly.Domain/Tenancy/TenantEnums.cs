@@ -44,3 +44,18 @@ public enum SettingDataType : byte
     Boolean = 4,
     Json = 5,
 }
+
+/// <summary>How the dashboard and booking page show times of day (FR-1.4).</summary>
+public enum TimeFormat : byte
+{
+    TwelveHour = 1,
+    TwentyFourHour = 2,
+}
+
+/// <summary>How the dashboard and booking page show dates (FR-1.4). The order of day, month and year.</summary>
+public enum DateFormat : byte
+{
+    DayMonthYear = 1,
+    MonthDayYear = 2,
+    YearMonthDay = 3,
+}

@@ -47,6 +47,9 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
 
     public static string SubdomainOf(string slug) => $"{slug}.slotly.app";
 
+    /// <summary>Branding uploads land in a per-run temp folder, never in the repository.</summary>
+    public static readonly string BrandingRoot = Path.Combine(Path.GetTempPath(), "slotly-tests", "branding", Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -67,6 +70,8 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
         builder.UseSetting("RateLimiting:Anonymous:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:TenantLogin:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:PlatformLogin:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:Signup:PermitLimit", "100000");
+        builder.UseSetting("Storage:Branding:RootPath", BrandingRoot);
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
@@ -161,6 +166,12 @@ public sealed class CountingTenantResolutionStore(ITenantResolutionStore inner) 
     {
         _calls.Enqueue("public-id:" + tenantPublicId);
         return inner.FindByPublicIdAsync(tenantPublicId, cancellationToken);
+    }
+
+    public Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken)
+    {
+        _calls.Enqueue("slug-exists:" + slug);
+        return inner.SlugExistsAsync(slug, cancellationToken);
     }
 }
 

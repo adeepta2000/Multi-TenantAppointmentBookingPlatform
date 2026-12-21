@@ -74,12 +74,17 @@ app.UseMiddleware<PrincipalMiddleware>();
 app.UseMiddleware<ImpersonationAuditMiddleware>();
 app.UseAuthorization();
 
+// 5. Lifecycle (FR-1.6, BR-13): a suspended or cancelled tenant's data is read-only, from every surface.
+app.UseMiddleware<TenantLifecycleGuardMiddleware>();
+
 app.MapSlotlyHealthChecks();
 app.MapPublicBookingPageEndpoints();
 app.MapProbeCustomerEndpoints();
 app.MapAuthEndpoints();
 app.MapTeamEndpoints();
 app.MapPlatformEndpoints();
+app.MapSignupEndpoints();
+app.MapTenantAccountEndpoints();
 
 // The Serilog provider owns its logger and flushes it when the host disposes.
 app.Run();

@@ -8,6 +8,11 @@ namespace Slotly.Domain.Billing;
 /// </summary>
 public sealed class Plan : AuditableEntity
 {
+    /// <summary>The seeded plan self-serve signups start their trial on.</summary>
+    public const long StarterId = 1;
+
+    public const string StarterCode = "starter";
+
     private Plan()
     {
     }

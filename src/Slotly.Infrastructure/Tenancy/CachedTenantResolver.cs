@@ -15,7 +15,7 @@ namespace Slotly.Infrastructure.Tenancy;
 /// key) are cached too, so a flood of random subdomains cannot turn into a flood of queries.
 /// </para>
 /// </summary>
-public sealed class CachedTenantResolver(HybridCache cache, ITenantResolutionStore store, TimeProvider clock) : ITenantResolver
+public sealed class CachedTenantResolver(HybridCache cache, ITenantResolutionStore store, TimeProvider clock) : ITenantResolver, ITenantResolutionCache
 {
     public static readonly TimeSpan DistributedTtl = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan LocalTtl = TimeSpan.FromSeconds(15);
@@ -87,6 +87,18 @@ public sealed class CachedTenantResolver(HybridCache cache, ITenantResolutionSto
             cancellationToken: cancellationToken);
         return entry.Tenant;
     }
+
+    public async Task EvictAsync(TenantResolutionKeys keys, CancellationToken cancellationToken)
+    {
+        var cacheKeys = new List<string> { Prefix + "public-id:" + keys.PublicId };
+        cacheKeys.AddRange(keys.Slugs.Select(s => Prefix + "slug:" + s));
+        cacheKeys.AddRange(keys.CustomDomains.Select(d => Prefix + "domain:" + d));
+        cacheKeys.AddRange(keys.ApiKeyPrefixes.Select(k => Prefix + "apikey:" + k));
+        await cache.RemoveAsync(cacheKeys, cancellationToken);
+    }
+
+    public async Task EvictSlugAsync(string slug, CancellationToken cancellationToken) =>
+        await cache.RemoveAsync(Prefix + "slug:" + slug, cancellationToken);
 
     // Wrappers make "looked up, not found" an explicit, cacheable value.
     public sealed record CachedTenant(ResolvedTenant? Tenant);

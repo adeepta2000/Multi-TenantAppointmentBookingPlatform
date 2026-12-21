@@ -4,8 +4,11 @@ using Slotly.Api.RateLimiting;
 using Slotly.Api.Security;
 using Slotly.Api.Tenancy;
 using Slotly.Application.Abstractions.Identity;
+using Slotly.Application.Abstractions.Tenancy;
+using Slotly.Application.Tenancy;
 using Slotly.Domain.Platform;
 using Slotly.Infrastructure.Identity;
+using Slotly.Infrastructure.Tenancy;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Api.Identity;
@@ -50,7 +53,55 @@ public static class PlatformEndpoints
             .RequireAuthorization(SlotlyPolicies.PlatformImpersonate)
             .WithSummary("End an impersonation early. Its token stops working on its next request.");
 
+        platform.MapPost("/tenants/{tenantId}/suspension", (string tenantId, LifecycleChangeRequest body, HttpContext http, CancellationToken ct) =>
+                ChangeTenantLifecycleAsync(tenantId, body, "tenant.suspended", (l, c) => l.SuspendAsync(c), http, ct))
+            .RequireAuthorization(SlotlyPolicies.PlatformSuperAdmin)
+            .WithSummary("Suspend a business (BR-13): booking page closed, dashboard read-only, all data preserved. Audited; reason required.");
+
+        platform.MapPost("/tenants/{tenantId}/reinstatement", (string tenantId, LifecycleChangeRequest body, HttpContext http, CancellationToken ct) =>
+                ChangeTenantLifecycleAsync(tenantId, body, "tenant.reinstated", (l, c) => l.ReinstateAsync(c), http, ct))
+            .RequireAuthorization(SlotlyPolicies.PlatformSuperAdmin)
+            .WithSummary("Reinstate a suspended or cancelled business to Active. Audited; reason required.");
+
         return app;
+    }
+
+    /// <summary>
+    /// Runs a lifecycle transition inside the target tenant's own scope (no filter is bypassed) and writes
+    /// the platform audit entry, with the platform user's typed reason, before it acts.
+    /// </summary>
+    private static async Task<IResult> ChangeTenantLifecycleAsync(
+        string tenantId,
+        LifecycleChangeRequest body,
+        string action,
+        Func<TenantLifecycleService, CancellationToken, Task<TenantSettingsDto>> transition,
+        HttpContext http,
+        CancellationToken ct)
+    {
+        if (!PublicIds.IsValid(tenantId))
+        {
+            return ApiProblems.NotFound();
+        }
+
+        if (string.IsNullOrWhiteSpace(body.Reason) || body.Reason.Trim().Length < 10)
+        {
+            return ApiProblems.Problem(StatusCodes.Status400BadRequest, "Bad Request", "audit.reason_required", "Give a reason of at least 10 characters.");
+        }
+
+        var tenant = await http.RequestServices.GetRequiredService<ITenantResolver>().ResolveByPublicIdAsync(tenantId, ct);
+        if (tenant is null)
+        {
+            return ApiProblems.NotFound();
+        }
+
+        var user = http.RequestServices.GetRequiredService<ICurrentUser>();
+        await http.RequestServices.GetRequiredService<PlatformAuditWriter>().WriteAsync(
+            PlatformAuditLog.Record(action, user.PlatformUserId, tenant.TenantId, null, body.Reason.Trim(), AuthEndpoints.RemoteIp(http), http.GetCorrelationId()),
+            ct);
+
+        var result = await http.RequestServices.GetRequiredService<TenantScopeRunner>()
+            .RunAsync(tenant.TenantId, sp => transition(sp.GetRequiredService<TenantLifecycleService>(), ct));
+        return TypedResults.Ok(new { status = result.Status.ToString() });
     }
 
     private static async Task<IResult> LoginAsync(LoginRequest body, HttpContext http, PlatformAuthService auth, CancellationToken ct)

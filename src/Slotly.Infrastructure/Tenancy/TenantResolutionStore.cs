@@ -20,6 +20,12 @@ public interface ITenantResolutionStore
     Task<ApiKeyRecord?> FindApiKeyAsync(string keyPrefix, CancellationToken cancellationToken);
 
     Task<ResolvedTenant?> FindByPublicIdAsync(string tenantPublicId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether any tenant, DELETED ones included, holds the slug. Signup and slug changes use it; a deleted
+    /// tenant keeps its slug as a tombstone so nobody can claim a former business's address.
+    /// </summary>
+    Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -75,6 +81,11 @@ public sealed class TenantResolutionStore(IServiceScopeFactory scopes) : ITenant
                 .Where(t => t.PublicId == tenantPublicId)
                 .Select(t => new ResolvedTenant(t.Id, t.PublicId, t.PlanId, t.Status))
                 .FirstOrDefaultAsync(cancellationToken));
+
+    // Keyed by the platform-unique slug and returns a bool: no tenant data leaves (constraints above).
+    public Task<bool> SlugExistsAsync(string slug, CancellationToken cancellationToken) =>
+        RunAsPlatformAsync(db =>
+            db.Tenants.IgnoreQueryFilters(TenantFilterOnly).AsNoTracking().AnyAsync(t => t.Slug == slug, cancellationToken));
 
     private static IQueryable<Tenant> LiveTenants(SlotlyDbContext db) =>
         db.Tenants.IgnoreQueryFilters(TenantFilterOnly).AsNoTracking().Where(t => t.Status != TenantStatus.Deleted);
