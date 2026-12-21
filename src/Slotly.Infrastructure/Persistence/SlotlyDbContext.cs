@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Domain.Billing;
+using Slotly.Domain.Identity;
+using Slotly.Domain.Platform;
 using Slotly.Domain.Tenancy;
 using Slotly.Domain.Throwaway;
 using Slotly.Infrastructure.Persistence.TenantIsolation;
@@ -23,6 +25,20 @@ public sealed class SlotlyDbContext(DbContextOptions<SlotlyDbContext> options, I
     public DbSet<TenantSetting> TenantSettings => Set<TenantSetting>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<Plan> Plans => Set<Plan>();
+
+    // Tenant identity (tenant-scoped)
+    public DbSet<TenantUser> TenantUsers => Set<TenantUser>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<TenantUserRole> TenantUserRoles => Set<TenantUserRole>();
+    public DbSet<TenantInvitation> TenantInvitations => Set<TenantInvitation>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+
+    // Platform (NOT tenant-scoped: Slotly's own staff and their audit trail)
+    public DbSet<PlatformUser> PlatformUsers => Set<PlatformUser>();
+    public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
+    public DbSet<PlatformAuditLog> PlatformAuditLogs => Set<PlatformAuditLog>();
 
     // THROWAWAY phase-1 probes; removed when the real tenant entities arrive.
     public DbSet<ProbeCustomer> ProbeCustomers => Set<ProbeCustomer>();

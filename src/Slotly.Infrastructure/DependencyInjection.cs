@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Infrastructure.Persistence;
 using Slotly.Infrastructure.Persistence.Connections;
+using Slotly.Infrastructure.Identity;
 using Slotly.Infrastructure.Persistence.Interceptors;
 using Slotly.Infrastructure.Tenancy;
 
@@ -38,8 +39,27 @@ public static class DependencyInjection
         });
 
         AddTenantResolution(services, configuration);
+        AddIdentity(services);
 
         return services;
+    }
+
+    private static void AddIdentity(IServiceCollection services)
+    {
+        services.AddSingleton<TenantScopeRunner>();
+        services.AddSingleton<IdentitySecurityLog>();
+        services.AddSingleton<TenantUserStateCache>();
+        services.AddSingleton<PlatformUserStateCache>();
+        services.AddSingleton<ImpersonationSessionStore>();
+        services.AddSingleton<PlatformAuditWriter>();
+
+        // Scoped, and resolved only AFTER the request's tenant is bound (they use the request's DbContext).
+        services.AddScoped<TenantAuthService>();
+        services.AddScoped<TenantDirectoryService>();
+        services.AddScoped<TenantIdentityProvisioner>();
+        services.AddScoped<PlatformAuthService>();
+        services.AddScoped<PlatformUserProvisioner>();
+        services.AddScoped<ImpersonationService>();
     }
 
     /// <summary>True when a Redis connection string is configured (the L2 for every cache).</summary>

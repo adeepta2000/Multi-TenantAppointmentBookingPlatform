@@ -85,9 +85,13 @@ public sealed partial class TenantIsolationSaveChangesInterceptor(
         switch (entry.State)
         {
             case EntityState.Added:
-                if (entity.TenantId == 0)
+                // A temporary value is EF's placeholder, propagated through a composite (TenantId, Id)
+                // foreign key from a principal that is itself not yet stamped. It names no tenant, so it
+                // is treated exactly like an unset TenantId and stamped from the context.
+                if (entity.TenantId == 0 || tenantIdProperty.IsTemporary)
                 {
-                    entity.TenantId = tenantId;
+                    tenantIdProperty.CurrentValue = tenantId;
+                    tenantIdProperty.IsTemporary = false;
                 }
                 else if (entity.TenantId != tenantId)
                 {

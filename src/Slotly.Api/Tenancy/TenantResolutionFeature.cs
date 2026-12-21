@@ -9,6 +9,13 @@ public enum TenantSource
     Subdomain,
     ApiKey,
     JwtClaim,
+
+    /// <summary>
+    /// Named by an anonymous authentication request itself: the tenant slug in a sign-in route, or the
+    /// tenant prefix of a refresh or invitation token. Only ever bound on a platform host; on a tenant
+    /// host the host's tenant wins and the request must name the same one.
+    /// </summary>
+    AuthRequest,
 }
 
 /// <summary>
@@ -68,9 +75,25 @@ public sealed class RequiresTenantMetadata
     }
 }
 
+/// <summary>
+/// Marks an endpoint as a PLATFORM route: platform-token only, and absent (404) on tenant hosts.
+/// </summary>
+public sealed class PlatformRouteMetadata
+{
+    public static readonly PlatformRouteMetadata Instance = new();
+
+    private PlatformRouteMetadata()
+    {
+    }
+}
+
 public static class RequiresTenantEndpointExtensions
 {
     public static TBuilder RequireTenant<TBuilder>(this TBuilder builder)
         where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(RequiresTenantMetadata.Instance);
+
+    public static TBuilder PlatformRoute<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder =>
+        builder.WithMetadata(PlatformRouteMetadata.Instance);
 }

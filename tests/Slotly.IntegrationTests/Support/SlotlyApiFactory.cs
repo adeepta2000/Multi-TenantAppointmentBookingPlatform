@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -27,14 +28,22 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
     public const string DashboardHost = "app.slotly.io";
     public const string ApiHost = "api.slotly.io";
 
-    /// <summary>The key the API trusts. Forgeries use anything else.</summary>
+    public const string PlatformAudience = "slotly-platform-test";
+
+    /// <summary>The key the API trusts for TENANT tokens. Forgeries use anything else.</summary>
     public static readonly byte[] SigningKey = RandomNumberGenerator.GetBytes(32);
+
+    /// <summary>The key the API trusts for PLATFORM tokens: a different key from tenant tokens.</summary>
+    public static readonly byte[] PlatformSigningKey = RandomNumberGenerator.GetBytes(32);
 
     public CapturingLoggerProvider Logs { get; } = new();
 
     public SqlServerDatabaseFixture Db => db;
 
     public CountingTenantResolutionStore ResolutionStore => Services.GetRequiredService<CountingTenantResolutionStore>();
+
+    /// <summary>TestServer leaves the remote address empty; every test request comes from this documentation address.</summary>
+    public const string TestRemoteIp = "203.0.113.7";
 
     public static string SubdomainOf(string slug) => $"{slug}.slotly.app";
 
@@ -48,11 +57,16 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
         builder.UseSetting("Authentication:Jwt:Issuer", Issuer);
         builder.UseSetting("Authentication:Jwt:Audience", Audience);
         builder.UseSetting("Authentication:Jwt:SigningKey", Convert.ToBase64String(SigningKey));
+        builder.UseSetting("Authentication:PlatformJwt:Audience", PlatformAudience);
+        builder.UseSetting("Authentication:PlatformJwt:SigningKey", Convert.ToBase64String(PlatformSigningKey));
+        builder.UseSetting("Swagger:Enabled", "true");
         builder.UseSetting("Tenancy:Hosts:BookingRootDomain", "slotly.app");
 
         // Generous by default so the isolation suite never trips the limiter; the rate-limit tests lower it.
         builder.UseSetting("RateLimiting:Tenant:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:Anonymous:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:TenantLogin:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:PlatformLogin:PermitLimit", "100000");
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
         {
@@ -67,6 +81,7 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
             services.AddSingleton<TenantResolutionStore>();
             services.AddSingleton(sp => new CountingTenantResolutionStore(sp.GetRequiredService<TenantResolutionStore>()));
             services.AddSingleton<ITenantResolutionStore>(sp => sp.GetRequiredService<CountingTenantResolutionStore>());
+            services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
         });
     }
 
@@ -99,6 +114,20 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
         using var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         return await client.SendAsync(request, ct);
     }
+}
+
+/// <summary>Gives every test request a remote IP, so what the API records about the caller's address can be asserted.</summary>
+internal sealed class TestRemoteIpStartupFilter : IStartupFilter
+{
+    public Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> Configure(Action<Microsoft.AspNetCore.Builder.IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextMiddleware) =>
+        {
+            context.Connection.RemoteIpAddress ??= System.Net.IPAddress.Parse(SlotlyApiFactory.TestRemoteIp);
+            return nextMiddleware(context);
+        });
+        next(app);
+    };
 }
 
 /// <summary>Counts database lookups behind the resolution cache: proof that a warm request costs none.</summary>

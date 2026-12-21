@@ -3,9 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Slotly.Application.Abstractions.Identity;
 using Slotly.Application.Abstractions.Tenancy;
+using Slotly.Application.Identity;
 using Slotly.Domain.Billing;
+using Slotly.Domain.Identity;
+using Slotly.Domain.Platform;
 using Slotly.Domain.Tenancy;
 using Slotly.Domain.Throwaway;
+using Slotly.Infrastructure.Identity;
 using Slotly.Infrastructure.Persistence;
 using Slotly.Infrastructure.Persistence.Interceptors;
 
@@ -61,6 +65,38 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
     public string LookAlikeOfAPublicId { get; private set; } = null!;
     public string LookAlikeOfBPublicId { get; private set; } = null!;
 
+    // ------------------------------------------------------------------------------------------
+    // Identity seed (phase 2). Every user below is a real row; tokens in tests name real users.
+    // ------------------------------------------------------------------------------------------
+
+    /// <summary>The SAME email holds an account at Tenant A and at Tenant B, with different passwords.</summary>
+    public const string SharedEmail = "sam@shared.example";
+
+    public const string SamPasswordAtA = "sam-at-nadia-salon-1";
+    public const string SamPasswordAtB = "sam-at-london-physio-2";
+
+    /// <summary>The bookable staff member the Staff-role user of A is linked to (FR-9.6 "own").</summary>
+    public const long LinkedStaffMemberId = 4242;
+
+    public static readonly IPasswordHasher Hasher = new Pbkdf2PasswordHasher();
+
+    public SeededUser OwnerOfA { get; private set; } = null!;
+    public SeededUser AdminOfA { get; private set; } = null!;
+    public SeededUser ManagerOfA { get; private set; } = null!;
+    public SeededUser StaffOfA { get; private set; } = null!;
+    public SeededUser UnlinkedStaffOfA { get; private set; } = null!;
+    public SeededUser SamAtA { get; private set; } = null!;
+    public SeededUser OwnerOfB { get; private set; } = null!;
+    public SeededUser SamAtB { get; private set; } = null!;
+    public SeededUser StaffOfB { get; private set; } = null!;
+
+    /// <summary>A custom (non-system) role at each tenant, assigned to nobody.</summary>
+    public string CustomRoleOfAPublicId { get; private set; } = null!;
+    public string CustomRoleOfBPublicId { get; private set; } = null!;
+
+    public SeededPlatformUser SuperAdmin { get; private set; } = null!;
+    public SeededPlatformUser Support { get; private set; } = null!;
+
     public async ValueTask InitializeAsync()
     {
         await using (var platform = CreateContext(tenantId: null))
@@ -92,9 +128,67 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         (CustomerOfB, CustomerOfBPublicId, LookAlikeOfBPublicId, ApiKeyOfB) = (seedB.CustomerId, seedB.PublicId, seedB.LookAlikePublicId, seedB.ApiKey);
 
         // B also has a custom domain that is NOT verified: it must never resolve.
-        await using var asB = CreateContext(TenantB);
-        asB.TenantDomains.Add(TenantDomain.Create(TenantBUnverifiedDomain, "slotly-verify-pending"));
-        await asB.SaveChangesAsync();
+        await using (var asB = CreateContext(TenantB))
+        {
+            asB.TenantDomains.Add(TenantDomain.Create(TenantBUnverifiedDomain, "slotly-verify-pending"));
+            await asB.SaveChangesAsync();
+        }
+
+        await SeedIdentityAsync();
+    }
+
+    private async Task SeedIdentityAsync()
+    {
+        OwnerOfA = await CreateTenantUserAsync(TenantA, "owner@nadia.example", "owner-of-nadia-salon", SystemRoles.Owner, isOwner: true);
+        AdminOfA = await CreateTenantUserAsync(TenantA, "admin@nadia.example", "admin-of-nadia-salon", SystemRoles.Admin);
+        ManagerOfA = await CreateTenantUserAsync(TenantA, "manager@nadia.example", "manager-of-nadia-salon", SystemRoles.Manager);
+        StaffOfA = await CreateTenantUserAsync(TenantA, "staff@nadia.example", "staff-of-nadia-salon", SystemRoles.Staff, staffMemberId: LinkedStaffMemberId);
+        UnlinkedStaffOfA = await CreateTenantUserAsync(TenantA, "unlinked@nadia.example", "unlinked-at-nadia-salon", SystemRoles.Staff);
+        SamAtA = await CreateTenantUserAsync(TenantA, SharedEmail, SamPasswordAtA, SystemRoles.Manager);
+
+        OwnerOfB = await CreateTenantUserAsync(TenantB, "owner@physio.example", "owner-of-london-physio", SystemRoles.Owner, isOwner: true);
+        SamAtB = await CreateTenantUserAsync(TenantB, SharedEmail, SamPasswordAtB, SystemRoles.Staff);
+        StaffOfB = await CreateTenantUserAsync(TenantB, "staff@physio.example", "staff-of-london-physio", SystemRoles.Staff);
+
+        CustomRoleOfAPublicId = await CreateCustomRoleAsync(TenantA, "Front desk (A)", [Permissions.CalendarViewAll]);
+        CustomRoleOfBPublicId = await CreateCustomRoleAsync(TenantB, "Front desk (B)", [Permissions.CalendarViewAll]);
+
+        SuperAdmin = await CreatePlatformUserAsync("root@slotly.example", "platform-super-admin-1", PlatformRole.SuperAdmin);
+        Support = await CreatePlatformUserAsync("support@slotly.example", "platform-support-agent-1", PlatformRole.Support);
+
+        TestTokens.RegisterDefaultSubject(TenantAPublicId, OwnerOfA.PublicId);
+        TestTokens.RegisterDefaultSubject(TenantBPublicId, OwnerOfB.PublicId);
+    }
+
+    /// <summary>Creates a tenant user with a system role, exactly as provisioning does. Tests that change a user create their own.</summary>
+    public async Task<SeededUser> CreateTenantUserAsync(
+        long tenantId, string email, string password, string systemRole, bool isOwner = false, long? staffMemberId = null)
+    {
+        var tenantContext = new TenantContext();
+        tenantContext.SetTenant(tenantId);
+        await using var context = CreateContext(tenantId);
+        var provisioner = new TenantIdentityProvisioner(context, tenantContext, Hasher, TimeProvider.System);
+
+        var roles = await provisioner.EnsureSystemRolesAsync(CancellationToken.None);
+        var user = await provisioner.AddUserAsync(email, password, "Test", email.Split('@')[0], null, roles[systemRole], isOwner, staffMemberId, CancellationToken.None);
+        return new SeededUser(tenantId, user.Id, user.PublicId, user.Email, password);
+    }
+
+    public async Task<string> CreateCustomRoleAsync(long tenantId, string name, string[] permissions)
+    {
+        await using var context = CreateContext(tenantId);
+        var role = Role.CreateCustom(name, null, permissions, DateTimeOffset.UtcNow);
+        context.Roles.Add(role);
+        await context.SaveChangesAsync();
+        return role.PublicId;
+    }
+
+    public async Task<SeededPlatformUser> CreatePlatformUserAsync(string email, string password, PlatformRole role)
+    {
+        await using var context = CreateContext(tenantId: null);
+        var user = await new PlatformUserProvisioner(context, Hasher, TimeProvider.System)
+            .CreateAsync(email, password, email.Split('@')[0], role, CancellationToken.None);
+        return new SeededPlatformUser(user.Id, user.PublicId, user.Email, password);
     }
 
     public async ValueTask DisposeAsync()
@@ -153,6 +247,10 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 
     private sealed record TenantSeed(long CustomerId, string PublicId, string LookAlikePublicId, string ApiKey, string RevokedApiKey);
 }
+
+public sealed record SeededUser(long TenantId, long Id, string PublicId, string Email, string Password);
+
+public sealed record SeededPlatformUser(long Id, string PublicId, string Email, string Password);
 
 [CollectionDefinition(Name)]
 public sealed class SqlServerCollection : ICollectionFixture<SqlServerDatabaseFixture>

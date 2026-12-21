@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Slotly.Api.Tenancy;
 using Slotly.Application.Abstractions.Tenancy;
@@ -30,6 +31,15 @@ public sealed class RateLimitingOptions
     /// <summary>Requests with no resolved tenant (platform routes, unknown hosts), per client IP.</summary>
     public LimitOptions Anonymous { get; set; } = new() { PermitLimit = 120, WindowSeconds = 60 };
 
+    /// <summary>
+    /// Tenant sign-in attempts, per TENANT (the tenant named in the sign-in route), on top of the
+    /// per-account lockout. Stops a password spray across one business's accounts.
+    /// </summary>
+    public LimitOptions TenantLogin { get; set; } = new() { PermitLimit = 20, WindowSeconds = 60 };
+
+    /// <summary>Platform-staff sign-in attempts, per client IP.</summary>
+    public LimitOptions PlatformLogin { get; set; } = new() { PermitLimit = 10, WindowSeconds = 60 };
+
     public sealed class LimitOptions
     {
         public int PermitLimit { get; set; }
@@ -46,6 +56,15 @@ public sealed class ConfiguredTenantRateLimitPolicy(IOptions<RateLimitingOptions
 
 public static class TenantRateLimitingSetup
 {
+    /// <summary>Endpoint policy for tenant sign-in, partitioned by the tenant in the route.</summary>
+    public const string TenantLoginPolicy = "tenant-login";
+
+    /// <summary>Endpoint policy for platform sign-in, partitioned by client IP.</summary>
+    public const string PlatformLoginPolicy = "platform-login";
+
+    /// <summary>The route value naming the tenant in sign-in routes.</summary>
+    public const string TenantRouteValue = "tenant";
+
     private const int SegmentsPerWindow = 6;
 
     /// <summary>
@@ -77,10 +96,38 @@ public static class TenantRateLimitingSetup
                 return RateLimitPartition.GetSlidingWindowLimiter($"anonymous:{client}", _ => SlidingWindow(anonymous));
             });
 
+            limiter.AddPolicy(TenantLoginPolicy, context =>
+            {
+                // Partitioned by the tenant the sign-in names (its normalised slug), read from the route
+                // BEFORE that tenant is resolved. Malformed slugs share one bucket.
+                var limit = context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value.TenantLogin.ToLimit();
+                var slug = LoginPartition(context.GetRouteValue(TenantRouteValue) as string);
+                return RateLimitPartition.GetSlidingWindowLimiter($"login:tenant:{slug}", _ => SlidingWindow(limit));
+            });
+
+            limiter.AddPolicy(PlatformLoginPolicy, context =>
+            {
+                var limit = context.RequestServices.GetRequiredService<IOptions<RateLimitingOptions>>().Value.PlatformLogin.ToLimit();
+                var client = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                return RateLimitPartition.GetSlidingWindowLimiter($"login:platform:{client}", _ => SlidingWindow(limit));
+            });
+
             limiter.OnRejected = (rejected, _) => WriteRejectionAsync(rejected.HttpContext, rejected.Lease);
         });
 
         return services;
+    }
+
+    private static string LoginPartition(string? routeSlug)
+    {
+        try
+        {
+            return routeSlug is null ? "(none)" : Domain.Tenancy.TenantSlug.Normalize(routeSlug);
+        }
+        catch (Domain.Common.DomainException)
+        {
+            return "(invalid)";
+        }
     }
 
     private static SlidingWindowRateLimiterOptions SlidingWindow(TenantRateLimit limit) => new()
@@ -101,7 +148,15 @@ public static class TenantRateLimitingSetup
         }
 
         IResult problem;
-        if (context.GetTenantResolution()?.Tenant is { } tenant)
+        if (context.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName is TenantLoginPolicy or PlatformLoginPolicy)
+        {
+            problem = TypedResults.Problem(
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Too Many Requests",
+                detail: "Too many sign-in attempts. Wait a minute and try again.",
+                extensions: new Dictionary<string, object?> { ["code"] = "auth.too_many_attempts" });
+        }
+        else if (context.GetTenantResolution()?.Tenant is { } tenant)
         {
             var limit = context.RequestServices.GetRequiredService<ITenantRateLimitPolicy>().For(tenant);
             problem = TypedResults.Problem(

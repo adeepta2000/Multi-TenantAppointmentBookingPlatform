@@ -99,7 +99,7 @@ public sealed class TenantResolutionTests(SqlServerDatabaseFixture db, SlotlyApi
     public async Task Step_4_dashboard_host_takes_the_tenant_from_the_validated_JWT_claim()
     {
         using var response = await _api.SendAsync(
-            HttpMethod.Get, SlotlyApiFactory.DashboardHost, BookingPage, bearer: TestTokens.For(db.TenantBPublicId, "user-of-b"), ct: Ct);
+            HttpMethod.Get, SlotlyApiFactory.DashboardHost, BookingPage, bearer: TestTokens.For(db.TenantBPublicId), ct: Ct);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(db.TenantBPublicId, (await response.Content.ReadFromJsonAsync<BookingPageResponse>(Ct))!.Id);

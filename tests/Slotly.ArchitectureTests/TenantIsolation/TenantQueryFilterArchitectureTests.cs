@@ -53,7 +53,12 @@ public sealed class TenantQueryFilterArchitectureTests
             .ToHashSet();
 
         Assert.Superset(
-            new HashSet<Type> { typeof(TenantDomain), typeof(TenantSetting), typeof(ApiKey), typeof(ProbeCustomer), typeof(ProbeNote) },
+            new HashSet<Type>
+            {
+                typeof(TenantDomain), typeof(TenantSetting), typeof(ApiKey), typeof(ProbeCustomer), typeof(ProbeNote),
+                typeof(Slotly.Domain.Identity.TenantUser), typeof(Slotly.Domain.Identity.Role), typeof(Slotly.Domain.Identity.RolePermission),
+                typeof(Slotly.Domain.Identity.TenantUserRole), typeof(Slotly.Domain.Identity.TenantInvitation), typeof(Slotly.Domain.Identity.RefreshToken),
+            },
             tenantEntities);
     }
 

@@ -22,7 +22,18 @@ internal static class TenantFilterInspector
     /// Adding a type here exempts it from the tenant filter: that is a SECURITY DECISION. Call it out
     /// explicitly in review; never add one as part of an unrelated change.
     /// </summary>
-    public static readonly IReadOnlySet<Type> PlatformEntitiesReferencingTenantId = new HashSet<Type>();
+    /// <remarks>
+    /// SECURITY DECISION (phase 2, BR-18): ImpersonationSession and PlatformAuditLog are platform records
+    /// ABOUT a tenant, written by platform staff and read by platform admins. They never hold tenant data
+    /// themselves, no tenant user can reach them (they are only read through platform-audience endpoints,
+    /// or through the active-session lookup keyed by the session's public id), and a tenant filter on them
+    /// would hide the audit trail from the platform admins who must see it.
+    /// </remarks>
+    public static readonly IReadOnlySet<Type> PlatformEntitiesReferencingTenantId = new HashSet<Type>
+    {
+        typeof(Slotly.Domain.Platform.ImpersonationSession),
+        typeof(Slotly.Domain.Platform.PlatformAuditLog),
+    };
 
     public static IReadOnlyList<string> FindViolations(IModel model)
     {

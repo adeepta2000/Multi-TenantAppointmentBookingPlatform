@@ -1,6 +1,4 @@
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Net.Http.Headers;
 using Slotly.Api.Errors;
 using Slotly.Api.Security;
 using Slotly.Application.Abstractions.Tenancy;
@@ -8,12 +6,16 @@ using Slotly.Application.Abstractions.Tenancy;
 namespace Slotly.Api.Tenancy;
 
 /// <summary>
-/// Tenant resolution, step 4 and step 5, plus THE CRITICAL CHECK (spec §2.2). Runs straight after
-/// authentication, so it only ever reads claims from a token whose signature, issuer, audience and
-/// lifetime have been validated.
+/// Tenant resolution, step 4 and step 5, plus THE CRITICAL CHECK (spec §2.2), plus the audience wall
+/// between tenant and platform credentials. Runs straight after authentication, so it only ever reads
+/// claims from a token whose signature, issuer, audience, type and lifetime have been validated.
 /// <list type="bullet">
-/// <item>A bearer token was presented but failed validation (forged, tampered, expired, wrong key) → 401,
-/// on every route, including anonymous ones. A bad credential is never silently downgraded to anonymous.</item>
+/// <item>A bearer token was presented but failed validation (forged, tampered, expired, wrong key,
+/// wrong type, ended impersonation) → 401, on every route, including anonymous ones. A bad credential is
+/// never silently downgraded to anonymous.</item>
+/// <item>A PLATFORM token anywhere but a platform route, or a TENANT token on a platform route → 401,
+/// logged as a security event. (The authorization policies refuse both too; this is the first wall.)</item>
+/// <item>Platform routes do not exist on tenant hosts (subdomains, custom domains) → 404.</item>
 /// <item>A tenant was already resolved from the host or an API key, and the token's tenant claim is a
 /// DIFFERENT tenant → 401, logged as a security event. Without this, a user authenticated for Tenant A
 /// could send requests to Tenant B's subdomain and act inside B.</item>
@@ -28,14 +30,44 @@ public sealed class TenantClaimMiddleware(RequestDelegate next, ITenantResolver 
         var feature = context.GetTenantResolution()
                       ?? throw new InvalidOperationException($"{nameof(TenantResolutionMiddleware)} must run before {nameof(TenantClaimMiddleware)}.");
 
-        if (PresentsBearerToken(context.Request))
+        var endpoint = context.GetEndpoint();
+        var platformRoute = endpoint?.Metadata.GetMetadata<PlatformRouteMetadata>() is not null;
+
+        if (platformRoute && feature.Host.Kind is HostKind.Subdomain or HostKind.CustomDomain or HostKind.Unresolvable)
         {
-            // The JWT scheme explicitly: when an API key is also present, the token must still be validated
+            await ApiProblems.NotFound().ExecuteAsync(context);
+            return;
+        }
+
+        if (BearerSchemeSelector.Select(context.Request) is { } scheme)
+        {
+            // The scheme explicitly: when an API key is also present, the token must still be validated
             // and matched, never shadowed by the key. (Cached per request: no second validation.)
-            var auth = await context.AuthenticateAsync(JwtBearerDefaults.AuthenticationScheme);
+            var auth = await context.AuthenticateAsync(scheme);
             if (!auth.Succeeded)
             {
                 security.BearerTokenRejected(context, auth.Failure);
+                await ApiProblems.WriteInvalidCredentialsAsync(context);
+                return;
+            }
+
+            if (scheme == SlotlyAuthenticationSchemes.PlatformJwt)
+            {
+                // Platform staff are not tenant users: their token opens platform routes and nothing else.
+                if (!platformRoute || feature.Tenant is not null)
+                {
+                    security.WrongAudienceForRoute(context, "Platform token", platformRoute ? "tenant-resolved" : "non-platform");
+                    await ApiProblems.WriteInvalidCredentialsAsync(context);
+                    return;
+                }
+
+                await next(context);
+                return;
+            }
+
+            if (platformRoute)
+            {
+                security.WrongAudienceForRoute(context, "Tenant token", "platform");
                 await ApiProblems.WriteInvalidCredentialsAsync(context);
                 return;
             }
@@ -69,7 +101,7 @@ public sealed class TenantClaimMiddleware(RequestDelegate next, ITenantResolver 
         }
 
         // Step 5.
-        if (feature.Tenant is null && context.GetEndpoint()?.Metadata.GetMetadata<RequiresTenantMetadata>() is not null)
+        if (feature.Tenant is null && endpoint?.Metadata.GetMetadata<RequiresTenantMetadata>() is not null)
         {
             await ApiProblems.NotFound().ExecuteAsync(context);
             return;
@@ -77,8 +109,4 @@ public sealed class TenantClaimMiddleware(RequestDelegate next, ITenantResolver 
 
         await next(context);
     }
-
-    private static bool PresentsBearerToken(HttpRequest request) =>
-        request.Headers.TryGetValue(HeaderNames.Authorization, out var values)
-        && values.Any(v => v is not null && v.StartsWith("Bearer", StringComparison.OrdinalIgnoreCase));
 }
