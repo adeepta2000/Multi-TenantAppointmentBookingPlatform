@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Slotly.Application.Abstractions.Tenancy;
+using Slotly.Domain.Bookings;
 using Slotly.Domain.Identity;
 using Slotly.Domain.Notifications;
 using Slotly.Domain.Scheduling;
@@ -60,6 +61,10 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
         [typeof(Resource)] = "table: resources",
         [typeof(BookingPolicy)] = "table: booking_policies",
         [typeof(CustomField)] = "table: custom_fields",
+        [typeof(Customer)] = "table: customers",
+        [typeof(Booking)] = "table: bookings (never the manage token hash)",
+        [typeof(BookingResource)] = "folded into bookings.resource_ids",
+        [typeof(BookingStatusHistory)] = "table: booking_status_history",
         [typeof(NotificationTemplate)] = "table: notification_templates",
         [typeof(NotificationSetting)] = "table: notification_settings",
         [typeof(TenantUser)] = "table: users (never the password hash)",
@@ -149,6 +154,14 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
         var users = await db.TenantUsers.AsNoTracking().Include(u => u.Roles).OrderBy(u => u.Email).ToListAsync(ct);
         var hours = await db.BusinessHours.AsNoTracking().OrderBy(h => h.LocationId).ThenBy(h => h.DayOfWeek).ToListAsync(ct);
 
+        var resources = await db.Resources.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct);
+        var resourceIds = resources.ToDictionary(r => r.Id, r => r.PublicId);
+        var userIds = users.ToDictionary(u => u.Id, u => u.PublicId);
+        var customers = await db.Customers.AsNoTracking().OrderBy(c => c.Id).ToListAsync(ct);
+        var customerIds = customers.ToDictionary(c => c.Id, c => c.PublicId);
+        var bookings = await db.Bookings.AsNoTracking().Include(b => b.Resources).Include(b => b.History).AsSplitQuery().OrderBy(b => b.Id).ToListAsync(ct);
+        var bookingIds = bookings.ToDictionary(b => b.Id, b => b.PublicId);
+
         return
         [
             Table("settings", ["key", "value", "data_type"],
@@ -175,7 +188,7 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
                     Row(v.PublicId, s.PublicId, v.Name, v.DurationMinutes, v.Price, v.IsActive)))),
             Table("resource_types", ["id", "name", "is_active"], resourceTypes.Select(t => Row(t.PublicId, t.Name, t.IsActive))),
             Table("resources", ["id", "resource_type_id", "location_id", "name", "is_active"],
-                (await db.Resources.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct)).Select(r =>
+                resources.Select(r =>
                     Row(r.PublicId, resourceTypeIds.GetValueOrDefault(r.ResourceTypeId), locationIds.GetValueOrDefault(r.LocationId), r.Name, r.IsActive))),
             Table("service_resource_types", ["service_id", "resource_type_id", "quantity_required"],
                 services.SelectMany(s => s.ResourceTypes.Select(r => Row(s.PublicId, resourceTypeIds.GetValueOrDefault(r.ResourceTypeId), r.QuantityRequired)))),
@@ -204,6 +217,26 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
                 (await db.BookingPolicies.AsNoTracking().ToListAsync(ct)).Select(p => Row(p.LocationId is { } l ? locationIds.GetValueOrDefault(l) : null,
                     p.MinLeadTimeMinutes, p.MaxHorizonDays, Time(p.SameDayCutoffTime), p.SlotGranularityMinutes, p.SlotMode.ToString(), p.FreeCancellationHours,
                     p.LateCancellationFeeType.ToString(), p.LateCancellationFeeValue, p.NoShowFeeValue, p.AllowOnlineReschedule, p.AnyStaffStrategy.ToString()))),
+            Table("customers", ["id", "first_name", "last_name", "phone", "email", "date_of_birth", "gender", "notes", "tags_json", "preferred_staff_id", "accepts_marketing",
+                    "total_bookings", "completed_bookings", "no_show_count", "total_spent", "last_visit_at_utc", "is_blocked", "block_reason", "created_at_utc"],
+                customers.Select(c => Row(c.PublicId, c.FirstName, c.LastName, c.Phone, c.Email, c.DateOfBirth is { } born ? Date(born) : null, c.Gender?.ToString(),
+                    c.Notes, c.TagsJson, c.PreferredStaffId is { } p ? staffIds.GetValueOrDefault(p) : null, c.AcceptsMarketing, c.TotalBookings, c.CompletedBookings,
+                    c.NoShowCount, c.TotalSpent, c.LastVisitAtUtc, c.IsBlocked, c.BlockReason, c.CreatedAtUtc))),
+            Table("bookings", ["id", "reference", "status", "source", "location_id", "service_id", "variant_id", "staff_id", "customer_id", "resource_ids",
+                    "start_utc", "end_utc", "start_local", "end_local", "duration_minutes", "buffer_before_minutes", "buffer_after_minutes", "service_name", "staff_name",
+                    "price", "deposit_amount", "deposit_paid", "paid_amount", "free_cancellation_hours", "late_cancellation_fee_type", "late_cancellation_fee_value",
+                    "no_show_fee", "customer_note", "staff_note", "custom_field_values_json", "cancellation_reason", "cancelled_by_user_id", "rescheduled_from_id", "created_at_utc"],
+                bookings.Select(b => Row(b.PublicId, b.BookingReference, b.Status.ToString(), b.Source.ToString(), locationIds.GetValueOrDefault(b.LocationId),
+                    serviceIds.GetValueOrDefault(b.ServiceId), b.ServiceVariantId is { } v ? variantIds.GetValueOrDefault(v) : null, staffIds.GetValueOrDefault(b.StaffMemberId),
+                    customerIds.GetValueOrDefault(b.CustomerId), string.Join(' ', b.Resources.Select(r => resourceIds.GetValueOrDefault(r.ResourceId))),
+                    b.StartUtc, b.EndUtc, LocalDateTime(b.StartLocal), LocalDateTime(b.EndLocal), b.DurationMinutes, b.BufferBeforeMinutes, b.BufferAfterMinutes,
+                    b.ServiceNameSnapshot, b.StaffNameSnapshot, b.PriceSnapshot, b.DepositAmount, b.DepositPaid, b.PaidAmount, b.FreeCancellationHoursSnapshot,
+                    b.LateCancellationFeeTypeSnapshot.ToString(), b.LateCancellationFeeValueSnapshot, b.NoShowFeeSnapshot, b.CustomerNote, b.StaffNote,
+                    b.CustomFieldValuesJson, b.CancellationReason, b.CancelledById is { } by ? userIds.GetValueOrDefault(by) : null,
+                    b.RescheduledFromBookingId is { } from ? bookingIds.GetValueOrDefault(from) : null, b.CreatedAtUtc))),
+            Table("booking_status_history", ["booking_id", "from_status", "to_status", "reason", "changed_by_user_id", "changed_at_utc"],
+                bookings.SelectMany(b => b.History.OrderBy(h => h.Id).Select(h => Row(b.PublicId, h.FromStatus?.ToString(), h.ToStatus.ToString(), h.Reason,
+                    h.ChangedById is { } by ? userIds.GetValueOrDefault(by) : null, h.ChangedAtUtc)))),
             Table("notification_templates", ["event", "channel", "subject", "body", "whatsapp_template_name", "whatsapp_template_status", "is_active"],
                 (await db.NotificationTemplates.AsNoTracking().OrderBy(t => t.EventKey).ThenBy(t => t.Channel).ToListAsync(ct)).Select(t =>
                     Row(t.EventKey, t.Channel.ToString(), t.Subject, t.Body, t.WhatsAppTemplateName, t.WhatsAppTemplateStatus?.ToString(), t.IsActive))),

@@ -1,10 +1,11 @@
 using Slotly.Domain.Common;
+using Slotly.Domain.Scheduling.Availability;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Domain.Scheduling;
 
 /// <summary>A kind of room, chair or equipment (FR-3.9): "Treatment room", "Laser machine". Services require types; bookings take instances.</summary>
-public sealed class ResourceType : AuditableEntity, ITenantEntity
+public sealed class ResourceType : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 100;
 
@@ -36,7 +37,7 @@ public sealed class ResourceType : AuditableEntity, ITenantEntity
 /// interval, buffers included, as it occupies the staff member (BR-02), so two staff cannot share the one
 /// laser machine.
 /// </summary>
-public sealed class Resource : AuditableEntity, ITenantEntity
+public sealed class Resource : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 100;
 

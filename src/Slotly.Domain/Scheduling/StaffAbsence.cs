@@ -1,4 +1,5 @@
 using Slotly.Domain.Common;
+using Slotly.Domain.Scheduling.Availability;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Domain.Scheduling;
@@ -18,7 +19,7 @@ public enum TimeOffStatus : byte
 /// A pause in a staff member's working day (FR-3.7), in LOCAL wall-clock time (BR-05). Either recurring on
 /// one weekday (a daily lunch is one row per working day; Friday prayer is one row) or one-off on one date.
 /// </summary>
-public sealed class StaffBreak : AuditableEntity, ITenantEntity
+public sealed class StaffBreak : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 100;
 
@@ -80,7 +81,7 @@ public sealed class StaffBreak : AuditableEntity, ITenantEntity
 /// read in the zone of whichever location's calendar is being computed, so a day off is that whole local
 /// day on either side of a DST change.
 /// </summary>
-public sealed class StaffTimeOff : AuditableEntity, ITenantEntity
+public sealed class StaffTimeOff : AuditableEntity, IAffectsAvailability
 {
     public const int MaxReasonLength = 300;
     public const int MaxNotesLength = 1000;

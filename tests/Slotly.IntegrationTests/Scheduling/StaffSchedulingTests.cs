@@ -14,8 +14,9 @@ namespace Slotly.IntegrationTests.Scheduling;
 
 /// <summary>
 /// Staff, effective-dated schedules, breaks, time off and deactivation (BR-14) over the real API and SQL
-/// Server. The Bookings table arrives in phase 5, so the bookings a deactivation runs into come from a test
-/// double of the module contract, <see cref="IStaffBookingReader"/>; everything else is production code.
+/// Server. The bookings a change runs into come from a test double of the module contract,
+/// <see cref="IStaffBookingReader"/>, which can hold any booking a test needs; everything else is production code.
+/// The real reader is covered by BookingLifecycleTests.
 /// </summary>
 [Collection(SqlServerCollection.Name)]
 public sealed class StaffSchedulingTests(SqlServerDatabaseFixture db, StaffSchedulingTests.ApiWithBookings fixture) : IClassFixture<StaffSchedulingTests.ApiWithBookings>

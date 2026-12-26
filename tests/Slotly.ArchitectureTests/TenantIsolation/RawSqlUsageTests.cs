@@ -1,6 +1,9 @@
+using System.Data.Common;
+using System.Reflection;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Slotly.ArchitectureTests.Support;
+using Slotly.Infrastructure.Persistence;
 
 namespace Slotly.ArchitectureTests.TenantIsolation;
 
@@ -29,6 +32,7 @@ public sealed class RawSqlUsageTests
 
         // ADO.NET underneath EF
         "GetDbConnection", "CreateCommand", "SqlConnection", "SqlCommand", "SqlDataAdapter", "DbCommand",
+        "CreateDbCommand", "CreateBatch", "CreateBatchCommand", "DbBatch", "DbBatchCommand", "SqlBatch", "SqlBatchCommand",
         "ExecuteReader", "ExecuteReaderAsync", "ExecuteScalar", "ExecuteScalarAsync", "ExecuteNonQuery", "ExecuteNonQueryAsync",
 
         // Dapper: every API hangs off its namespace
@@ -38,6 +42,18 @@ public sealed class RawSqlUsageTests
     /// <summary>Repository-relative paths of production files allowed to use raw SQL. Each is a security decision.</summary>
     private static readonly IReadOnlySet<string> AllowedFiles = new HashSet<string>(StringComparer.Ordinal)
     {
+        // SECURITY DECISION (phase 4, availability engine, 26 Dec 2026). Spec §2.3 wants all inputs of the slot
+        // search in one round trip, and EF sends one query per round trip. Constraints kept by that file: it
+        // accepts IQueryables only, never SQL text, so EF writes every command with the tenant filter in it; it
+        // refuses a command without the filter's parameter for the current tenant; and AvailabilityIsolationTests
+        // reaches for another tenant's rows through it. The test below holds it to the first of these.
+        "src/Slotly.Infrastructure/Persistence/TenantQueryBatch.cs",
+
+        // SECURITY DECISION (phase 5, booking lock, 26 Dec 2026). EF has no API for sp_getapplock, which spec §2.5
+        // requires. Constraints kept by that file: its one statement touches no table, so there is no row of another
+        // tenant to reach; every value is a parameter; and the tenant in the lock name comes from the tenant context,
+        // never from the caller. BookingIsolationTests shows that one tenant's lock does not hold up another's booking.
+        "src/Slotly.Infrastructure/Bookings/BookingSlotLock.cs",
     };
 
     [Fact]
@@ -59,6 +75,17 @@ public sealed class RawSqlUsageTests
             Assert.True(File.Exists(Path.Combine(RepositoryRoot.Path, allowed)), $"Allow-listed file does not exist: {allowed}");
             Assert.StartsWith("src/", allowed, StringComparison.Ordinal);
         }
+    }
+
+    [Fact]
+    public void The_query_batch_offers_no_way_to_pass_SQL_text()
+    {
+        var parameters = typeof(TenantQueryBatch).GetConstructors().Cast<MethodBase>().Concat(typeof(TenantQueryBatch).GetMethods())
+            .Where(m => m.DeclaringType == typeof(TenantQueryBatch))
+            .SelectMany(m => m.GetParameters()).ToList();
+
+        Assert.Contains(parameters, p => p.ParameterType.Name.StartsWith("IQueryable", StringComparison.Ordinal));
+        Assert.DoesNotContain(parameters, p => p.ParameterType == typeof(string) || p.ParameterType == typeof(FormattableString) || typeof(DbCommand).IsAssignableFrom(p.ParameterType));
     }
 
     [Fact]

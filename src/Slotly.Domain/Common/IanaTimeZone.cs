@@ -33,6 +33,17 @@ public static partial class IanaTimeZone
         return id;
     }
 
+    /// <summary>
+    /// The zone a CUSTOMER reads times in, as their browser names it. Unlike a location's zone it may be a
+    /// fixed-offset one: it only formats times, nothing recurs in it.
+    /// </summary>
+    public static TimeZoneInfo Find(string timeZoneId) =>
+        timeZoneId?.Length is > 0 and <= MaxLength
+        && TimeZoneInfo.TryConvertIanaIdToWindowsId(timeZoneId, out _)
+        && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var zone)
+            ? zone
+            : throw new DomainException("timezone.not_iana", $"'{timeZoneId}' is not an IANA time zone id.");
+
     /// <summary>Today's date on the calendar of <paramref name="timeZoneId"/>: at 20:00 UTC it is already tomorrow in Dhaka.</summary>
     public static DateOnly LocalDate(string timeZoneId, DateTimeOffset nowUtc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);

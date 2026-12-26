@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Domain.Billing;
+using Slotly.Domain.Bookings;
 using Slotly.Domain.Identity;
 using Slotly.Domain.Notifications;
 using Slotly.Domain.Platform;
@@ -56,6 +57,12 @@ public sealed class SlotlyDbContext(DbContextOptions<SlotlyDbContext> options, I
     public DbSet<Resource> Resources => Set<Resource>();
     public DbSet<BookingPolicy> BookingPolicies => Set<BookingPolicy>();
     public DbSet<CustomField> CustomFields => Set<CustomField>();
+
+    // Bookings and customers (tenant-scoped)
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<BookingResource> BookingResources => Set<BookingResource>();
+    public DbSet<BookingStatusHistory> BookingStatusHistory => Set<BookingStatusHistory>();
 
     // Notifications (tenant-scoped)
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();

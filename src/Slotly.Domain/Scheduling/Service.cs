@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Slotly.Domain.Common;
+using Slotly.Domain.Scheduling.Availability;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Domain.Scheduling;
@@ -79,7 +80,7 @@ public sealed record ServiceDetails
 /// reserves: a booking occupies <c>[start − BufferBefore, end + BufferAfter]</c> (BR-02). Bookings
 /// snapshot these values, so editing a service affects future bookings only (BR-15).
 /// </summary>
-public sealed partial class Service : AuditableEntity, ITenantEntity
+public sealed partial class Service : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 150;
     public const int MaxDescriptionLength = 1000;
@@ -349,7 +350,7 @@ public sealed partial class Service : AuditableEntity, ITenantEntity
 }
 
 /// <summary>Which locations offer a service.</summary>
-public sealed class ServiceLocation : AuditableEntity, ITenantEntity
+public sealed class ServiceLocation : AuditableEntity, IAffectsAvailability
 {
     private ServiceLocation()
     {
@@ -366,7 +367,7 @@ public sealed class ServiceLocation : AuditableEntity, ITenantEntity
 /// A named length of one service with its own price (FR-3.3): "Haircut: short 30 min ৳600, long 45 min
 /// ৳900". Buffers, deposit, capacity, locations and resources come from the service.
 /// </summary>
-public sealed class ServiceVariant : AuditableEntity, ITenantEntity
+public sealed class ServiceVariant : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 100;
 
@@ -396,7 +397,7 @@ public sealed class ServiceVariant : AuditableEntity, ITenantEntity
 }
 
 /// <summary>A resource type a service needs, and how many of it one booking takes (FR-3.9).</summary>
-public sealed class ServiceResourceType : AuditableEntity, ITenantEntity
+public sealed class ServiceResourceType : AuditableEntity, IAffectsAvailability
 {
     public const int MaxQuantity = 20;
 
@@ -432,28 +433,35 @@ public sealed record ServiceTerms(int DurationMinutes, int BufferBeforeMinutes, 
     {
         ArgumentNullException.ThrowIfNull(service);
 
-        if (variantId is null)
-        {
-            if (service.Variants.Any(v => v.IsActive))
-            {
-                throw new DomainException("service.variant_required", $"Choose one of the options for '{service.Name}'.");
-            }
+        var own = assignment?.VariantOverrides.SingleOrDefault(o => o.ServiceVariantId == variantId);
+        var duration = DurationFor(
+            service.Name,
+            service.DurationMinutes,
+            service.Variants.Where(v => v.IsActive).ToDictionary(v => v.Id, v => v.DurationMinutes),
+            variantId,
+            variantId is null ? assignment?.DurationOverrideMinutes : own?.DurationOverrideMinutes);
+        var price = variantId is null
+            ? assignment?.PriceOverride ?? service.Price
+            : own?.PriceOverride ?? service.Variants.Single(v => v.Id == variantId).Price;
 
-            return new ServiceTerms(
-                assignment?.DurationOverrideMinutes ?? service.DurationMinutes,
-                service.BufferBeforeMinutes,
-                service.BufferAfterMinutes,
-                assignment?.PriceOverride ?? service.Price);
+        return new ServiceTerms(duration, service.BufferBeforeMinutes, service.BufferAfterMinutes, price);
+    }
+
+    /// <summary>The duration part of <see cref="For"/>, for a caller that holds rows rather than loaded entities.</summary>
+    /// <param name="activeVariants">Duration by variant key.</param>
+    /// <param name="ownMinutes">The staff member's override for this very choice, if any.</param>
+    public static int DurationFor(string serviceName, int serviceMinutes, IReadOnlyDictionary<long, int> activeVariants, long? variantId, int? ownMinutes)
+    {
+        ArgumentNullException.ThrowIfNull(activeVariants);
+        if (variantId is not { } id)
+        {
+            return activeVariants.Count == 0
+                ? ownMinutes ?? serviceMinutes
+                : throw new DomainException("service.variant_required", $"Choose one of the options for '{serviceName}'.");
         }
 
-        var variant = service.Variants.SingleOrDefault(v => v.Id == variantId && v.IsActive)
-            ?? throw new DomainException("service.variant_unknown", $"That option is not available for '{service.Name}'.");
-        var own = assignment?.VariantOverrides.SingleOrDefault(o => o.ServiceVariantId == variantId);
-
-        return new ServiceTerms(
-            own?.DurationOverrideMinutes ?? variant.DurationMinutes,
-            service.BufferBeforeMinutes,
-            service.BufferAfterMinutes,
-            own?.PriceOverride ?? variant.Price);
+        return activeVariants.TryGetValue(id, out var variantMinutes)
+            ? ownMinutes ?? variantMinutes
+            : throw new DomainException("service.variant_unknown", $"That option is not available for '{serviceName}'.");
     }
 }

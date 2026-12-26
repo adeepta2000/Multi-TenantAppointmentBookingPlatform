@@ -1,4 +1,5 @@
 using Slotly.Domain.Common;
+using Slotly.Domain.Scheduling.Availability;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Domain.Scheduling;
@@ -20,7 +21,7 @@ public sealed record LocationDetails(
 /// from the tenant's (BR-05, BR-06, spec §2.4): every local rule below it is read in this zone.
 /// Locations are deactivated, never deleted.
 /// </summary>
-public sealed class Location : AuditableEntity, ITenantEntity
+public sealed class Location : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 150;
     public const int MaxAddressLength = 200;
@@ -165,7 +166,7 @@ public sealed class Location : AuditableEntity, ITenantEntity
 /// Opening hours of a location for one day of the week (FR-3.1). <c>TIME</c> columns holding LOCAL
 /// wall-clock time (BR-05): "opens at 9am" means 9am local in summer and in winter.
 /// </summary>
-public sealed class BusinessHours : AuditableEntity, ITenantEntity
+public sealed class BusinessHours : AuditableEntity, IAffectsAvailability
 {
     private BusinessHours()
     {
@@ -196,7 +197,7 @@ public sealed class BusinessHours : AuditableEntity, ITenantEntity
 /// A closure of ONE location on one date (FR-3.1): the whole day, or the local hours from
 /// <see cref="StartTime"/> to <see cref="EndTime"/>. Other locations are unaffected.
 /// </summary>
-public sealed class LocationHoliday : AuditableEntity, ITenantEntity
+public sealed class LocationHoliday : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 120;
 

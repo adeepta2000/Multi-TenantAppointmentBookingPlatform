@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Slotly.Domain.Common;
 using Slotly.Shared.Ids;
@@ -22,6 +23,7 @@ public sealed class CustomField : AuditableEntity, ITenantEntity
     public const int MaxLabelLength = 150;
     public const int MaxOptions = 50;
     public const int MaxOptionLength = 100;
+    public const int MaxAnswerLength = 500;
 
     private CustomField()
     {
@@ -64,6 +66,27 @@ public sealed class CustomField : AuditableEntity, ITenantEntity
         OptionsJson = NormalizeOptions(type, options ?? []);
         IsRequired = isRequired;
         DisplayOrder = displayOrder;
+    }
+
+    /// <summary>A customer's answer, checked against the field's type. Null = left blank.</summary>
+    /// <param name="mayBeBlank">Staff on the phone may leave a required question for later.</param>
+    public string? ReadAnswer(string? value, bool mayBeBlank)
+    {
+        var answer = Text.Optional(value, MaxAnswerLength, "custom_field.answer", $"'{Label}'");
+        if (answer is null)
+        {
+            return !IsRequired || mayBeBlank ? null : throw new DomainException("custom_field.required", $"'{Label}' is required.");
+        }
+
+        var valid = FieldType switch
+        {
+            CustomFieldType.Number => decimal.TryParse(answer, NumberStyles.Number, CultureInfo.InvariantCulture, out _),
+            CustomFieldType.Date => DateOnly.TryParseExact(answer, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+            CustomFieldType.Select => Options.Contains(answer, StringComparer.Ordinal),
+            CustomFieldType.Checkbox => answer is "true" or "false",
+            _ => true,
+        };
+        return valid ? answer : throw new DomainException("custom_field.answer", $"'{answer}' is not a valid answer for '{Label}'.");
     }
 
     private static string? NormalizeOptions(CustomFieldType type, IReadOnlyCollection<string> options)

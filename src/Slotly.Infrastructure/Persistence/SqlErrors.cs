@@ -8,6 +8,11 @@ public static class SqlErrors
 {
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
+    private const int DeadlockVictim = 1205;
+
+    /// <summary>True when SQL Server rolled the transaction back to break a deadlock. Nothing of it was saved.</summary>
+    public static bool IsDeadlock(Exception exception) =>
+        (exception as SqlException ?? exception.InnerException as SqlException) is { Number: DeadlockVictim };
 
     /// <summary>True when the save failed on any unique index or constraint.</summary>
     public static bool IsUniqueViolation(DbUpdateException exception) =>

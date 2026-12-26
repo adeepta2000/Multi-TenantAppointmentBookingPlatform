@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Slotly.Domain.Common;
 using Slotly.Domain.Identity;
 using Slotly.Domain.Scheduling;
@@ -351,16 +350,10 @@ internal sealed class StaffBreakConfiguration : IEntityTypeConfiguration<StaffBr
 
 /// <summary>
 /// StartDateTimeLocal and EndDateTimeLocal hold LOCAL WALL-CLOCK date-times, not instants (BR-05): "off from
-/// 1pm on Tuesday" is 1pm at the location. They are the only DATETIME2 columns in the schema that are not
-/// UTC, which is why their names end in Local and why they opt out of the UTC converter every other DateTime
-/// gets: read back as UTC they would be converted a second time.
+/// 1pm on Tuesday" is 1pm at the location. See <see cref="WallClock"/>.
 /// </summary>
 internal sealed class StaffTimeOffConfiguration : IEntityTypeConfiguration<StaffTimeOff>
 {
-    private static readonly ValueConverter<DateTime, DateTime> WallClock = new(
-        v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified),
-        v => DateTime.SpecifyKind(v, DateTimeKind.Unspecified));
-
     public void Configure(EntityTypeBuilder<StaffTimeOff> b)
     {
         b.ToTable("StaffTimeOff");
@@ -368,8 +361,8 @@ internal sealed class StaffTimeOffConfiguration : IEntityTypeConfiguration<Staff
 
         b.Property(t => t.PublicId).HasMaxLength(PublicIds.Length).IsFixedLength().IsUnicode(false).IsRequired();
         b.HasIndex(t => t.PublicId).IsUnique();
-        b.Property(t => t.StartDateTimeLocal).HasColumnType("datetime2(0)").HasConversion(WallClock);
-        b.Property(t => t.EndDateTimeLocal).HasColumnType("datetime2(0)").HasConversion(WallClock);
+        b.Property(t => t.StartDateTimeLocal).HasColumnType("datetime2(0)").HasConversion(WallClock.Converter);
+        b.Property(t => t.EndDateTimeLocal).HasColumnType("datetime2(0)").HasConversion(WallClock.Converter);
         b.Property(t => t.Reason).HasMaxLength(StaffTimeOff.MaxReasonLength);
         b.Property(t => t.Status).HasColumnType("tinyint");
         b.Property(t => t.Notes).HasMaxLength(StaffTimeOff.MaxNotesLength);

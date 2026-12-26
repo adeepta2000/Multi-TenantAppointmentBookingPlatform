@@ -1,0 +1,97 @@
+@import 'tailwindcss';
+@import './fonts.css';
+
+/*
+ * Booking page theme (docs/spec.md §4.3). Every colour, radius, size and font here points at a variable
+ * the SERVER writes into each tenant's HTML (src/theme/theme-css.ts), so this one stylesheet serves all
+ * tenants. Tailwind's own palette, sizes and radii are off: only spec tokens exist.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  /* The tenant's colour, all derived from one accent. */
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-subtle-fg: var(--accent-subtle-fg);
+  --color-accent-text: var(--accent-text);
+  --color-accent-edge: var(--accent-edge);
+
+  /* Fixed for every tenant. */
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-rule: var(--rule);
+
+  /* The style preset: type, radius, density. */
+  --font-heading: var(--preset-font-heading);
+  --font-body: var(--preset-font-body);
+
+  --text-*: initial;
+  --text-h1: var(--preset-text-h1);
+  --text-h1--line-height: 1.15;
+  --text-section: var(--preset-text-section);
+  --text-section--line-height: 1.3;
+  --text-title: var(--preset-text-title);
+  --text-title--line-height: 1.35;
+  --text-body: var(--preset-text-body);
+  --text-body--line-height: 1.5;
+
+  --radius-*: initial;
+  --radius-card: var(--preset-radius-card);
+  --radius-control: var(--preset-radius-control);
+  --radius-pill: 999px;
+
+  --spacing-pad: var(--preset-pad);
+  --spacing-gap: var(--preset-gap);
+  --spacing-section: var(--preset-section);
+  --spacing-control: var(--preset-control);
+
+  --shadow-*: initial;
+  --shadow-card: 0 1px 3px rgb(30 16 54 / 0.06), 0 12px 28px -16px rgb(30 16 54 / 0.18);
+}
+
+/* Neutral values for pages that belong to no tenant (unknown address, outage). */
+:root {
+  --paper: #faf8ff;
+  --surface: #ffffff;
+  --ink: #1e1036;
+  --ink-muted: #61597a;
+  --rule: #ece6fa;
+  --accent-text: #6d28d9;
+  --preset-font-heading: system-ui, sans-serif;
+  --preset-font-body: system-ui, sans-serif;
+  --preset-text-h1: 1.5rem;
+  --preset-text-body: 1rem;
+}
+
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Times, prices and durations line up. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}

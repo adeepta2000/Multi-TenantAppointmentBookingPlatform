@@ -1,3 +1,4 @@
+using Slotly.Api.Bookings;
 using Slotly.Api.Endpoints;
 using Slotly.Api.Errors;
 using Slotly.Api.Identity;
@@ -89,6 +90,7 @@ app.MapTenantAccountEndpoints();
 app.MapLocationEndpoints();
 app.MapCatalogEndpoints();
 app.MapStaffEndpoints();
+app.MapBookingEndpoints();
 
 // The Serilog provider owns its logger and flushes it when the host disposes.
 app.Run();

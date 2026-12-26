@@ -1,4 +1,5 @@
 using Slotly.Domain.Common;
+using Slotly.Domain.Scheduling.Availability;
 
 namespace Slotly.Domain.Scheduling;
 
@@ -49,7 +50,7 @@ public sealed record BookingRules
 /// cancellation window. <see cref="LocationId"/> null is the tenant default; a location may override it.
 /// Bookings snapshot the cancellation policy in force when they were made (BR-09).
 /// </summary>
-public sealed class BookingPolicy : AuditableEntity, ITenantEntity
+public sealed class BookingPolicy : AuditableEntity, IAffectsAvailability
 {
     public static readonly int[] AllowedGranularities = [5, 10, 15, 20, 30, 60];
 

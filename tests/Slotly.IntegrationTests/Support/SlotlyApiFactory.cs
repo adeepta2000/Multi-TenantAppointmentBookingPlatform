@@ -119,7 +119,18 @@ public sealed class SlotlyApiFactory(
         }
 
         using var client = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        return await client.SendAsync(request, ct);
+        return Explain(await client.SendAsync(request, ct));
+    }
+
+    /// <summary>The API hides the cause of a 500 from its callers; the test's output shows it.</summary>
+    public HttpResponseMessage Explain(HttpResponseMessage response)
+    {
+        if (response.StatusCode == System.Net.HttpStatusCode.InternalServerError)
+        {
+            TestContext.Current.TestOutputHelper?.WriteLine($"{response.RequestMessage?.RequestUri} gave a 500. The latest exception logged: {Logs.LatestException}");
+        }
+
+        return response;
     }
 }
 
@@ -185,21 +196,26 @@ public sealed class CapturingLoggerProvider : ILoggerProvider
 
     public IReadOnlyCollection<CapturedLog> Entries => _entries;
 
-    public ILogger CreateLogger(string categoryName) => new CapturingLogger(categoryName, _entries);
+    public Exception? LatestException { get; private set; }
+
+    public ILogger CreateLogger(string categoryName) => new CapturingLogger(categoryName, this);
 
     public void Dispose()
     {
     }
 
-    private sealed class CapturingLogger(string category, ConcurrentQueue<CapturedLog> sink) : ILogger
+    private sealed class CapturingLogger(string category, CapturingLoggerProvider sink) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            sink.Enqueue(new CapturedLog(category, logLevel, eventId, formatter(state, exception)));
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            sink._entries.Enqueue(new CapturedLog(category, logLevel, eventId, formatter(state, exception)));
+            sink.LatestException = logLevel >= LogLevel.Error && exception is not null ? exception : sink.LatestException;
+        }
     }
 }
 

@@ -4,12 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Slotly.Application.Abstractions.Storage;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Application.Bookings;
+using Slotly.Application.Scheduling;
 using Slotly.Infrastructure.Bookings;
 using Slotly.Infrastructure.Persistence;
 using Slotly.Infrastructure.Persistence.Connections;
 using Slotly.Infrastructure.Identity;
 using Slotly.Infrastructure.Persistence.Interceptors;
 using Slotly.Infrastructure.Scheduling;
+using Slotly.Infrastructure.Scheduling.Availability;
 using Slotly.Infrastructure.Storage;
 using Slotly.Infrastructure.Tenancy;
 
@@ -27,6 +29,7 @@ public static class DependencyInjection
 
         services.AddScoped<TenantIsolationSaveChangesInterceptor>();
         services.AddScoped<AuditSaveChangesInterceptor>();
+        services.AddScoped<AvailabilityInvalidationInterceptor>();
 
         // Options are built per scope, after tenant resolution, so the connection resolver sees the
         // resolved tenant. Interceptor order matters: isolation is enforced before audit stamping.
@@ -40,6 +43,7 @@ public static class DependencyInjection
                 [
                     sp.GetRequiredService<TenantIsolationSaveChangesInterceptor>(),
                     sp.GetRequiredService<AuditSaveChangesInterceptor>(),
+                    sp.GetRequiredService<AvailabilityInvalidationInterceptor>(),
                 ]);
         });
 
@@ -47,6 +51,7 @@ public static class DependencyInjection
         AddIdentity(services);
         AddTenancy(services, configuration);
         AddScheduling(services);
+        AddBookings(services);
 
         return services;
     }
@@ -94,8 +99,24 @@ public static class DependencyInjection
         services.AddScoped<StaffDirectoryService>();
         services.AddScoped<StaffScheduleService>();
 
-        // Phase 5 replaces this with the Booking module's query (BR-14); an architecture test insists on it.
-        services.AddScoped<IStaffBookingReader, NoBookingsYet>();
+        services.AddSingleton<SlotCacheVersion>();
+        services.AddScoped<AvailabilityInputLoader>();
+        services.AddScoped<IAvailabilityQuery, AvailabilityService>();
+    }
+
+    private static void AddBookings(IServiceCollection services)
+    {
+        services.AddSingleton(new BookingLockOptions());
+        services.AddScoped<BookingSlotLock>();
+        services.AddScoped<SlotReservation>();
+        services.AddScoped<BookingReader>();
+        services.AddScoped<BookingService>();
+        services.AddScoped<BookingDeskService>();
+        services.AddScoped<IDepositPayments, NoDepositPaymentsYet>();
+
+        // What the Scheduling module may know about bookings (BR-14, BR-02).
+        services.AddScoped<IStaffBookingReader, BookingOccupancy>();
+        services.AddScoped<IBookingOccupancySource, BookingOccupancy>();
     }
 
     /// <summary>True when a Redis connection string is configured (the L2 for every cache).</summary>
@@ -113,6 +134,11 @@ public static class DependencyInjection
                 options.Configuration = configuration.GetConnectionString("Redis");
                 options.InstanceName = "slotly:";
             });
+        }
+        else
+        {
+            // One process, one memory. HybridCache recognises this one and does not use it as a second level.
+            services.AddDistributedMemoryCache();
         }
 
         services.AddHybridCache();

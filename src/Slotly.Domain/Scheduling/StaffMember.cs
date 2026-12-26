@@ -1,4 +1,5 @@
 using Slotly.Domain.Common;
+using Slotly.Domain.Scheduling.Availability;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Domain.Scheduling;
@@ -31,7 +32,7 @@ public sealed record VariantOverride(long ServiceVariantId, int? DurationOverrid
 /// A bookable person (FR-3.4). Bookable with or without a login: <c>TenantUsers.StaffMemberId</c> is an
 /// optional link. Staff are deactivated, never deleted, so their bookings survive (BR-14).
 /// </summary>
-public sealed class StaffMember : AuditableEntity, ITenantEntity
+public sealed class StaffMember : AuditableEntity, IAffectsAvailability
 {
     public const int MaxNameLength = 100;
     public const int MaxDisplayNameLength = 120;
@@ -197,7 +198,7 @@ public sealed class StaffMember : AuditableEntity, ITenantEntity
     /// </summary>
     public IReadOnlyList<LocalTimeRange> WorkingHoursOn(DateOnly date, long locationId) =>
         _schedules
-            .Where(s => s.LocationId == locationId && s.IsActive && s.DayOfWeek == date.DayOfWeek && s.Touches(date, date))
+            .Where(s => s.LocationId == locationId && s.IsActive && s.Weekly().AppliesOn(date))
             .OrderBy(s => s.StartTime)
             .Select(s => new LocalTimeRange(s.StartTime, s.EndTime))
             .ToList();
@@ -243,7 +244,7 @@ public sealed class StaffMember : AuditableEntity, ITenantEntity
 }
 
 /// <summary>Who performs what (FR-3.5); optional per-staff duration and price overrides.</summary>
-public sealed class StaffService : AuditableEntity, ITenantEntity
+public sealed class StaffService : AuditableEntity, IAffectsAvailability
 {
     private readonly List<StaffServiceVariant> _variantOverrides = [];
 
@@ -310,7 +311,7 @@ public sealed class StaffService : AuditableEntity, ITenantEntity
 }
 
 /// <summary>One staff member's duration and price for one variant of a service they perform.</summary>
-public sealed class StaffServiceVariant : AuditableEntity, ITenantEntity
+public sealed class StaffServiceVariant : AuditableEntity, IAffectsAvailability
 {
     private StaffServiceVariant()
     {
@@ -336,7 +337,7 @@ public sealed class StaffServiceVariant : AuditableEntity, ITenantEntity
 /// Effective dating means a schedule change never rewrites history: the row in force is ended and a new
 /// one starts, so last month's calendar still renders with last month's hours.
 /// </summary>
-public sealed class StaffSchedule : AuditableEntity, ITenantEntity
+public sealed class StaffSchedule : AuditableEntity, IAffectsAvailability
 {
     private StaffSchedule()
     {
@@ -383,6 +384,8 @@ public sealed class StaffSchedule : AuditableEntity, ITenantEntity
     /// <summary>True when the block is effective on any day from <paramref name="from"/> to <paramref name="to"/> (null = no end).</summary>
     internal bool Touches(DateOnly from, DateOnly? to) =>
         (to is null || EffectiveFrom <= to) && (EffectiveTo is null || EffectiveTo >= from);
+
+    internal WeeklyHours Weekly() => new(DayOfWeek, new LocalTimeRange(StartTime, EndTime), EffectiveFrom, EffectiveTo);
 
     internal void EndOn(DateOnly lastDay) => EffectiveTo = lastDay;
 

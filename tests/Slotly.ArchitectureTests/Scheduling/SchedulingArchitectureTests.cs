@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Slotly.ArchitectureTests.Support;
+using Slotly.Domain.Bookings;
 using Slotly.Domain.Common;
 using Slotly.Domain.Identity;
 using Slotly.Domain.Scheduling;
-using Slotly.Infrastructure.Bookings;
+using Slotly.Domain.Scheduling.Availability;
 
 namespace Slotly.ArchitectureTests.Scheduling;
 
@@ -53,6 +54,17 @@ public sealed class LocalTimeSchemaTests
     [InlineData(typeof(BookingPolicy), typeof(Location))]
     [InlineData(typeof(CustomField), typeof(Service))]
     [InlineData(typeof(TenantUser), typeof(StaffMember))]
+    [InlineData(typeof(Customer), typeof(StaffMember))]
+    [InlineData(typeof(Booking), typeof(Location))]
+    [InlineData(typeof(Booking), typeof(Service))]
+    [InlineData(typeof(Booking), typeof(ServiceVariant))]
+    [InlineData(typeof(Booking), typeof(StaffMember))]
+    [InlineData(typeof(Booking), typeof(Customer))]
+    [InlineData(typeof(Booking), typeof(Booking))]
+    [InlineData(typeof(Booking), typeof(TenantUser))]
+    [InlineData(typeof(BookingResource), typeof(Booking))]
+    [InlineData(typeof(BookingResource), typeof(Resource))]
+    [InlineData(typeof(BookingStatusHistory), typeof(Booking))]
     public void References_between_tenant_rows_carry_the_tenant(Type child, Type parent)
     {
         // The database itself refuses Tenant A's staff member at Tenant B's location.
@@ -63,20 +75,19 @@ public sealed class LocalTimeSchemaTests
     }
 }
 
-public sealed class BookingContractTests
+public sealed class AvailabilityInvalidationTests
 {
-    /// <summary>
-    /// BR-14 depends on knowing about future bookings. <see cref="NoBookingsYet"/> is right only while no
-    /// booking can exist, so the first build with a Bookings table fails here until it is replaced.
-    /// </summary>
-    [Fact]
-    public void The_no_bookings_placeholder_goes_when_the_Bookings_table_arrives()
-    {
-        var hasBookings = ModelFactory.SlotlyDesignTimeModel().GetEntityTypes().Any(e => e.GetTableName() == "Bookings");
+    /// <summary>Scheduling configuration that no slot depends on. Everything else must invalidate cached slots when it changes.</summary>
+    private static readonly Type[] NotAnInput = [typeof(ServiceCategory), typeof(CustomField)];
 
-        Assert.False(
-            hasBookings,
-            $"The Bookings table exists. Replace {nameof(NoBookingsYet)} with a query over it (and delete this test): " +
-            "until then a staff member can be deactivated with customers still booked on them (BR-14).");
+    [Fact]
+    public void Every_scheduling_table_either_invalidates_cached_slots_or_is_listed_as_irrelevant_to_them()
+    {
+        var scheduling = ModelFactory.SlotlyDesignTimeModel().GetEntityTypes().Select(e => e.ClrType)
+            .Where(t => t.Namespace == typeof(Service).Namespace).ToList();
+        var forgotten = scheduling.Where(t => !typeof(IAffectsAvailability).IsAssignableFrom(t) && !NotAnInput.Contains(t)).Select(t => t.Name).ToList();
+
+        Assert.True(scheduling.Count > 15, "The scan found too few tables to mean anything.");
+        Assert.True(forgotten.Count == 0, $"Mark with {nameof(IAffectsAvailability)}, or list as irrelevant: " + string.Join(", ", forgotten));
     }
 }
