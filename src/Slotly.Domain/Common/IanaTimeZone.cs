@@ -33,6 +33,14 @@ public static partial class IanaTimeZone
         return id;
     }
 
+    /// <summary>Today's date on the calendar of <paramref name="timeZoneId"/>: at 20:00 UTC it is already tomorrow in Dhaka.</summary>
+    public static DateOnly LocalDate(string timeZoneId, DateTimeOffset nowUtc) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+
+    /// <summary>The wall-clock reading in <paramref name="timeZoneId"/> at a UTC instant.</summary>
+    public static DateTime ToLocal(string timeZoneId, DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), TimeZoneInfo.FindSystemTimeZoneById(timeZoneId));
+
     [GeneratedRegex(@"^Etc/GMT[+-]\d{1,2}$", RegexOptions.CultureInvariant)]
     private static partial Regex FixedOffsetZone();
 }

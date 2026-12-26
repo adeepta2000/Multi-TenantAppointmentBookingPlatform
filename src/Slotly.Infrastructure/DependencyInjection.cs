@@ -3,10 +3,13 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Slotly.Application.Abstractions.Storage;
 using Slotly.Application.Abstractions.Tenancy;
+using Slotly.Application.Bookings;
+using Slotly.Infrastructure.Bookings;
 using Slotly.Infrastructure.Persistence;
 using Slotly.Infrastructure.Persistence.Connections;
 using Slotly.Infrastructure.Identity;
 using Slotly.Infrastructure.Persistence.Interceptors;
+using Slotly.Infrastructure.Scheduling;
 using Slotly.Infrastructure.Storage;
 using Slotly.Infrastructure.Tenancy;
 
@@ -43,6 +46,7 @@ public static class DependencyInjection
         AddTenantResolution(services, configuration);
         AddIdentity(services);
         AddTenancy(services, configuration);
+        AddScheduling(services);
 
         return services;
     }
@@ -79,6 +83,19 @@ public static class DependencyInjection
         services.AddScoped<TenantLifecycleService>();
         services.AddScoped<TenantDataPurger>();
         services.AddScoped<TenantDataExporter>();
+    }
+
+    private static void AddScheduling(IServiceCollection services)
+    {
+        services.AddScoped<LocationService>();
+        services.AddScoped<ServiceCatalogService>();
+        services.AddScoped<ResourceService>();
+        services.AddScoped<StaffAccess>();
+        services.AddScoped<StaffDirectoryService>();
+        services.AddScoped<StaffScheduleService>();
+
+        // Phase 5 replaces this with the Booking module's query (BR-14); an architecture test insists on it.
+        services.AddScoped<IStaffBookingReader, NoBookingsYet>();
     }
 
     /// <summary>True when a Redis connection string is configured (the L2 for every cache).</summary>

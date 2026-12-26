@@ -15,8 +15,10 @@ import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppBillingRouteImport } from './routes/_app/billing'
 import { Route as AppBookingPageRouteImport } from './routes/_app/booking-page'
+import { Route as AppBookingRulesRouteImport } from './routes/_app/booking-rules'
 import { Route as AppCalendarRouteImport } from './routes/_app/calendar'
 import { Route as AppCustomersRouteImport } from './routes/_app/customers'
+import { Route as AppLocationsRouteImport } from './routes/_app/locations'
 import { Route as AppNoAccessRouteImport } from './routes/_app/no-access'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppServicesRouteImport } from './routes/_app/services'
@@ -33,6 +35,20 @@ import { Route as OnboardingHoursRouteImport } from './routes/onboarding/hours'
 import { Route as OnboardingLiveRouteImport } from './routes/onboarding/live'
 import { Route as OnboardingServiceRouteImport } from './routes/onboarding/service'
 import { Route as OnboardingStaffRouteImport } from './routes/onboarding/staff'
+import { Route as AppLocationsIndexRouteImport } from './routes/_app/locations/index'
+import { Route as AppLocationsLocationIdRouteImport } from './routes/_app/locations/$locationId'
+import { Route as AppServicesIndexRouteImport } from './routes/_app/services/index'
+import { Route as AppServicesServiceIdRouteImport } from './routes/_app/services/$serviceId'
+import { Route as AppServicesCategoriesRouteImport } from './routes/_app/services/categories'
+import { Route as AppServicesIntakeRouteImport } from './routes/_app/services/intake'
+import { Route as AppServicesNewRouteImport } from './routes/_app/services/new'
+import { Route as AppServicesResourcesRouteImport } from './routes/_app/services/resources'
+import { Route as AppStaffIndexRouteImport } from './routes/_app/staff/index'
+import { Route as AppStaffStaffIdRouteImport } from './routes/_app/staff/$staffId'
+import { Route as AppStaffTimeOffRouteImport } from './routes/_app/staff/time-off'
+import { Route as AppStaffStaffIdIndexRouteImport } from './routes/_app/staff/$staffId/index'
+import { Route as AppStaffStaffIdBreaksRouteImport } from './routes/_app/staff/$staffId/breaks'
+import { Route as AppStaffStaffIdScheduleRouteImport } from './routes/_app/staff/$staffId/schedule'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -62,6 +78,11 @@ const AppBookingPageRoute = AppBookingPageRouteImport.update({
   path: '/booking-page',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBookingRulesRoute = AppBookingRulesRouteImport.update({
+  id: '/booking-rules',
+  path: '/booking-rules',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCalendarRoute = AppCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -70,6 +91,11 @@ const AppCalendarRoute = AppCalendarRouteImport.update({
 const AppCustomersRoute = AppCustomersRouteImport.update({
   id: '/customers',
   path: '/customers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLocationsRoute = AppLocationsRouteImport.update({
+  id: '/locations',
+  path: '/locations',
   getParentRoute: () => AppRoute,
 } as any)
 const AppNoAccessRoute = AppNoAccessRouteImport.update({
@@ -152,19 +178,91 @@ const OnboardingStaffRoute = OnboardingStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => OnboardingRoute,
 } as any)
+const AppLocationsIndexRoute = AppLocationsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppLocationsRoute,
+} as any)
+const AppLocationsLocationIdRoute = AppLocationsLocationIdRouteImport.update({
+  id: '/$locationId',
+  path: '/$locationId',
+  getParentRoute: () => AppLocationsRoute,
+} as any)
+const AppServicesIndexRoute = AppServicesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppServicesRoute,
+} as any)
+const AppServicesServiceIdRoute = AppServicesServiceIdRouteImport.update({
+  id: '/$serviceId',
+  path: '/$serviceId',
+  getParentRoute: () => AppServicesRoute,
+} as any)
+const AppServicesCategoriesRoute = AppServicesCategoriesRouteImport.update({
+  id: '/categories',
+  path: '/categories',
+  getParentRoute: () => AppServicesRoute,
+} as any)
+const AppServicesIntakeRoute = AppServicesIntakeRouteImport.update({
+  id: '/intake',
+  path: '/intake',
+  getParentRoute: () => AppServicesRoute,
+} as any)
+const AppServicesNewRoute = AppServicesNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppServicesRoute,
+} as any)
+const AppServicesResourcesRoute = AppServicesResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
+  getParentRoute: () => AppServicesRoute,
+} as any)
+const AppStaffIndexRoute = AppStaffIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppStaffRoute,
+} as any)
+const AppStaffStaffIdRoute = AppStaffStaffIdRouteImport.update({
+  id: '/$staffId',
+  path: '/$staffId',
+  getParentRoute: () => AppStaffRoute,
+} as any)
+const AppStaffTimeOffRoute = AppStaffTimeOffRouteImport.update({
+  id: '/time-off',
+  path: '/time-off',
+  getParentRoute: () => AppStaffRoute,
+} as any)
+const AppStaffStaffIdIndexRoute = AppStaffStaffIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppStaffStaffIdRoute,
+} as any)
+const AppStaffStaffIdBreaksRoute = AppStaffStaffIdBreaksRouteImport.update({
+  id: '/breaks',
+  path: '/breaks',
+  getParentRoute: () => AppStaffStaffIdRoute,
+} as any)
+const AppStaffStaffIdScheduleRoute = AppStaffStaffIdScheduleRouteImport.update({
+  id: '/schedule',
+  path: '/schedule',
+  getParentRoute: () => AppStaffStaffIdRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/onboarding': typeof OnboardingRouteWithChildren
   '/billing': typeof AppBillingRoute
   '/booking-page': typeof AppBookingPageRoute
+  '/booking-rules': typeof AppBookingRulesRoute
   '/calendar': typeof AppCalendarRoute
   '/customers': typeof AppCustomersRoute
+  '/locations': typeof AppLocationsRouteWithChildren
   '/no-access': typeof AppNoAccessRoute
   '/reports': typeof AppReportsRoute
-  '/services': typeof AppServicesRoute
+  '/services': typeof AppServicesRouteWithChildren
   '/settings': typeof AppSettingsRoute
-  '/staff': typeof AppStaffRoute
+  '/staff': typeof AppStaffRouteWithChildren
   '/team': typeof AppTeamRoute
   '/accept-invitation': typeof AuthAcceptInvitationRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
@@ -176,18 +274,31 @@ export interface FileRoutesByFullPath {
   '/onboarding/service': typeof OnboardingServiceRoute
   '/onboarding/staff': typeof OnboardingStaffRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/locations/$locationId': typeof AppLocationsLocationIdRoute
+  '/services/$serviceId': typeof AppServicesServiceIdRoute
+  '/services/categories': typeof AppServicesCategoriesRoute
+  '/services/intake': typeof AppServicesIntakeRoute
+  '/services/new': typeof AppServicesNewRoute
+  '/services/resources': typeof AppServicesResourcesRoute
+  '/staff/$staffId': typeof AppStaffStaffIdRouteWithChildren
+  '/staff/time-off': typeof AppStaffTimeOffRoute
+  '/locations/': typeof AppLocationsIndexRoute
+  '/services/': typeof AppServicesIndexRoute
+  '/staff/': typeof AppStaffIndexRoute
+  '/staff/$staffId/breaks': typeof AppStaffStaffIdBreaksRoute
+  '/staff/$staffId/schedule': typeof AppStaffStaffIdScheduleRoute
+  '/staff/$staffId/': typeof AppStaffStaffIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/billing': typeof AppBillingRoute
   '/booking-page': typeof AppBookingPageRoute
+  '/booking-rules': typeof AppBookingRulesRoute
   '/calendar': typeof AppCalendarRoute
   '/customers': typeof AppCustomersRoute
   '/no-access': typeof AppNoAccessRoute
   '/reports': typeof AppReportsRoute
-  '/services': typeof AppServicesRoute
   '/settings': typeof AppSettingsRoute
-  '/staff': typeof AppStaffRoute
   '/team': typeof AppTeamRoute
   '/accept-invitation': typeof AuthAcceptInvitationRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
@@ -199,6 +310,19 @@ export interface FileRoutesByTo {
   '/onboarding/service': typeof OnboardingServiceRoute
   '/onboarding/staff': typeof OnboardingStaffRoute
   '/onboarding': typeof OnboardingIndexRoute
+  '/locations/$locationId': typeof AppLocationsLocationIdRoute
+  '/services/$serviceId': typeof AppServicesServiceIdRoute
+  '/services/categories': typeof AppServicesCategoriesRoute
+  '/services/intake': typeof AppServicesIntakeRoute
+  '/services/new': typeof AppServicesNewRoute
+  '/services/resources': typeof AppServicesResourcesRoute
+  '/staff/time-off': typeof AppStaffTimeOffRoute
+  '/locations': typeof AppLocationsIndexRoute
+  '/services': typeof AppServicesIndexRoute
+  '/staff': typeof AppStaffIndexRoute
+  '/staff/$staffId/breaks': typeof AppStaffStaffIdBreaksRoute
+  '/staff/$staffId/schedule': typeof AppStaffStaffIdScheduleRoute
+  '/staff/$staffId': typeof AppStaffStaffIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -207,13 +331,15 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRouteWithChildren
   '/_app/billing': typeof AppBillingRoute
   '/_app/booking-page': typeof AppBookingPageRoute
+  '/_app/booking-rules': typeof AppBookingRulesRoute
   '/_app/calendar': typeof AppCalendarRoute
   '/_app/customers': typeof AppCustomersRoute
+  '/_app/locations': typeof AppLocationsRouteWithChildren
   '/_app/no-access': typeof AppNoAccessRoute
   '/_app/reports': typeof AppReportsRoute
-  '/_app/services': typeof AppServicesRoute
+  '/_app/services': typeof AppServicesRouteWithChildren
   '/_app/settings': typeof AppSettingsRoute
-  '/_app/staff': typeof AppStaffRoute
+  '/_app/staff': typeof AppStaffRouteWithChildren
   '/_app/team': typeof AppTeamRoute
   '/_auth/accept-invitation': typeof AuthAcceptInvitationRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -226,6 +352,20 @@ export interface FileRoutesById {
   '/onboarding/staff': typeof OnboardingStaffRoute
   '/_app/': typeof AppIndexRoute
   '/onboarding/': typeof OnboardingIndexRoute
+  '/_app/locations/$locationId': typeof AppLocationsLocationIdRoute
+  '/_app/services/$serviceId': typeof AppServicesServiceIdRoute
+  '/_app/services/categories': typeof AppServicesCategoriesRoute
+  '/_app/services/intake': typeof AppServicesIntakeRoute
+  '/_app/services/new': typeof AppServicesNewRoute
+  '/_app/services/resources': typeof AppServicesResourcesRoute
+  '/_app/staff/$staffId': typeof AppStaffStaffIdRouteWithChildren
+  '/_app/staff/time-off': typeof AppStaffTimeOffRoute
+  '/_app/locations/': typeof AppLocationsIndexRoute
+  '/_app/services/': typeof AppServicesIndexRoute
+  '/_app/staff/': typeof AppStaffIndexRoute
+  '/_app/staff/$staffId/breaks': typeof AppStaffStaffIdBreaksRoute
+  '/_app/staff/$staffId/schedule': typeof AppStaffStaffIdScheduleRoute
+  '/_app/staff/$staffId/': typeof AppStaffStaffIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -234,8 +374,10 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/billing'
     | '/booking-page'
+    | '/booking-rules'
     | '/calendar'
     | '/customers'
+    | '/locations'
     | '/no-access'
     | '/reports'
     | '/services'
@@ -252,18 +394,31 @@ export interface FileRouteTypes {
     | '/onboarding/service'
     | '/onboarding/staff'
     | '/onboarding/'
+    | '/locations/$locationId'
+    | '/services/$serviceId'
+    | '/services/categories'
+    | '/services/intake'
+    | '/services/new'
+    | '/services/resources'
+    | '/staff/$staffId'
+    | '/staff/time-off'
+    | '/locations/'
+    | '/services/'
+    | '/staff/'
+    | '/staff/$staffId/breaks'
+    | '/staff/$staffId/schedule'
+    | '/staff/$staffId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/billing'
     | '/booking-page'
+    | '/booking-rules'
     | '/calendar'
     | '/customers'
     | '/no-access'
     | '/reports'
-    | '/services'
     | '/settings'
-    | '/staff'
     | '/team'
     | '/accept-invitation'
     | '/forgot-password'
@@ -275,6 +430,19 @@ export interface FileRouteTypes {
     | '/onboarding/service'
     | '/onboarding/staff'
     | '/onboarding'
+    | '/locations/$locationId'
+    | '/services/$serviceId'
+    | '/services/categories'
+    | '/services/intake'
+    | '/services/new'
+    | '/services/resources'
+    | '/staff/time-off'
+    | '/locations'
+    | '/services'
+    | '/staff'
+    | '/staff/$staffId/breaks'
+    | '/staff/$staffId/schedule'
+    | '/staff/$staffId'
   id:
     | '__root__'
     | '/_app'
@@ -282,8 +450,10 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/_app/billing'
     | '/_app/booking-page'
+    | '/_app/booking-rules'
     | '/_app/calendar'
     | '/_app/customers'
+    | '/_app/locations'
     | '/_app/no-access'
     | '/_app/reports'
     | '/_app/services'
@@ -301,6 +471,20 @@ export interface FileRouteTypes {
     | '/onboarding/staff'
     | '/_app/'
     | '/onboarding/'
+    | '/_app/locations/$locationId'
+    | '/_app/services/$serviceId'
+    | '/_app/services/categories'
+    | '/_app/services/intake'
+    | '/_app/services/new'
+    | '/_app/services/resources'
+    | '/_app/staff/$staffId'
+    | '/_app/staff/time-off'
+    | '/_app/locations/'
+    | '/_app/services/'
+    | '/_app/staff/'
+    | '/_app/staff/$staffId/breaks'
+    | '/_app/staff/$staffId/schedule'
+    | '/_app/staff/$staffId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -353,6 +537,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBookingPageRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/booking-rules': {
+      id: '/_app/booking-rules'
+      path: '/booking-rules'
+      fullPath: '/booking-rules'
+      preLoaderRoute: typeof AppBookingRulesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/calendar': {
       id: '/_app/calendar'
       path: '/calendar'
@@ -365,6 +556,13 @@ declare module '@tanstack/react-router' {
       path: '/customers'
       fullPath: '/customers'
       preLoaderRoute: typeof AppCustomersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/locations': {
+      id: '/_app/locations'
+      path: '/locations'
+      fullPath: '/locations'
+      preLoaderRoute: typeof AppLocationsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/no-access': {
@@ -479,19 +677,187 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingStaffRouteImport
       parentRoute: typeof OnboardingRoute
     }
+    '/_app/locations/': {
+      id: '/_app/locations/'
+      path: '/'
+      fullPath: '/locations/'
+      preLoaderRoute: typeof AppLocationsIndexRouteImport
+      parentRoute: typeof AppLocationsRoute
+    }
+    '/_app/locations/$locationId': {
+      id: '/_app/locations/$locationId'
+      path: '/$locationId'
+      fullPath: '/locations/$locationId'
+      preLoaderRoute: typeof AppLocationsLocationIdRouteImport
+      parentRoute: typeof AppLocationsRoute
+    }
+    '/_app/services/': {
+      id: '/_app/services/'
+      path: '/'
+      fullPath: '/services/'
+      preLoaderRoute: typeof AppServicesIndexRouteImport
+      parentRoute: typeof AppServicesRoute
+    }
+    '/_app/services/$serviceId': {
+      id: '/_app/services/$serviceId'
+      path: '/$serviceId'
+      fullPath: '/services/$serviceId'
+      preLoaderRoute: typeof AppServicesServiceIdRouteImport
+      parentRoute: typeof AppServicesRoute
+    }
+    '/_app/services/categories': {
+      id: '/_app/services/categories'
+      path: '/categories'
+      fullPath: '/services/categories'
+      preLoaderRoute: typeof AppServicesCategoriesRouteImport
+      parentRoute: typeof AppServicesRoute
+    }
+    '/_app/services/intake': {
+      id: '/_app/services/intake'
+      path: '/intake'
+      fullPath: '/services/intake'
+      preLoaderRoute: typeof AppServicesIntakeRouteImport
+      parentRoute: typeof AppServicesRoute
+    }
+    '/_app/services/new': {
+      id: '/_app/services/new'
+      path: '/new'
+      fullPath: '/services/new'
+      preLoaderRoute: typeof AppServicesNewRouteImport
+      parentRoute: typeof AppServicesRoute
+    }
+    '/_app/services/resources': {
+      id: '/_app/services/resources'
+      path: '/resources'
+      fullPath: '/services/resources'
+      preLoaderRoute: typeof AppServicesResourcesRouteImport
+      parentRoute: typeof AppServicesRoute
+    }
+    '/_app/staff/': {
+      id: '/_app/staff/'
+      path: '/'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof AppStaffIndexRouteImport
+      parentRoute: typeof AppStaffRoute
+    }
+    '/_app/staff/$staffId': {
+      id: '/_app/staff/$staffId'
+      path: '/$staffId'
+      fullPath: '/staff/$staffId'
+      preLoaderRoute: typeof AppStaffStaffIdRouteImport
+      parentRoute: typeof AppStaffRoute
+    }
+    '/_app/staff/time-off': {
+      id: '/_app/staff/time-off'
+      path: '/time-off'
+      fullPath: '/staff/time-off'
+      preLoaderRoute: typeof AppStaffTimeOffRouteImport
+      parentRoute: typeof AppStaffRoute
+    }
+    '/_app/staff/$staffId/': {
+      id: '/_app/staff/$staffId/'
+      path: '/'
+      fullPath: '/staff/$staffId/'
+      preLoaderRoute: typeof AppStaffStaffIdIndexRouteImport
+      parentRoute: typeof AppStaffStaffIdRoute
+    }
+    '/_app/staff/$staffId/breaks': {
+      id: '/_app/staff/$staffId/breaks'
+      path: '/breaks'
+      fullPath: '/staff/$staffId/breaks'
+      preLoaderRoute: typeof AppStaffStaffIdBreaksRouteImport
+      parentRoute: typeof AppStaffStaffIdRoute
+    }
+    '/_app/staff/$staffId/schedule': {
+      id: '/_app/staff/$staffId/schedule'
+      path: '/schedule'
+      fullPath: '/staff/$staffId/schedule'
+      preLoaderRoute: typeof AppStaffStaffIdScheduleRouteImport
+      parentRoute: typeof AppStaffStaffIdRoute
+    }
   }
 }
+
+interface AppLocationsRouteChildren {
+  AppLocationsLocationIdRoute: typeof AppLocationsLocationIdRoute
+  AppLocationsIndexRoute: typeof AppLocationsIndexRoute
+}
+
+const AppLocationsRouteChildren: AppLocationsRouteChildren = {
+  AppLocationsLocationIdRoute: AppLocationsLocationIdRoute,
+  AppLocationsIndexRoute: AppLocationsIndexRoute,
+}
+
+const AppLocationsRouteWithChildren = AppLocationsRoute._addFileChildren(
+  AppLocationsRouteChildren,
+)
+
+interface AppServicesRouteChildren {
+  AppServicesServiceIdRoute: typeof AppServicesServiceIdRoute
+  AppServicesCategoriesRoute: typeof AppServicesCategoriesRoute
+  AppServicesIntakeRoute: typeof AppServicesIntakeRoute
+  AppServicesNewRoute: typeof AppServicesNewRoute
+  AppServicesResourcesRoute: typeof AppServicesResourcesRoute
+  AppServicesIndexRoute: typeof AppServicesIndexRoute
+}
+
+const AppServicesRouteChildren: AppServicesRouteChildren = {
+  AppServicesServiceIdRoute: AppServicesServiceIdRoute,
+  AppServicesCategoriesRoute: AppServicesCategoriesRoute,
+  AppServicesIntakeRoute: AppServicesIntakeRoute,
+  AppServicesNewRoute: AppServicesNewRoute,
+  AppServicesResourcesRoute: AppServicesResourcesRoute,
+  AppServicesIndexRoute: AppServicesIndexRoute,
+}
+
+const AppServicesRouteWithChildren = AppServicesRoute._addFileChildren(
+  AppServicesRouteChildren,
+)
+
+interface AppStaffStaffIdRouteChildren {
+  AppStaffStaffIdBreaksRoute: typeof AppStaffStaffIdBreaksRoute
+  AppStaffStaffIdScheduleRoute: typeof AppStaffStaffIdScheduleRoute
+  AppStaffStaffIdIndexRoute: typeof AppStaffStaffIdIndexRoute
+}
+
+const AppStaffStaffIdRouteChildren: AppStaffStaffIdRouteChildren = {
+  AppStaffStaffIdBreaksRoute: AppStaffStaffIdBreaksRoute,
+  AppStaffStaffIdScheduleRoute: AppStaffStaffIdScheduleRoute,
+  AppStaffStaffIdIndexRoute: AppStaffStaffIdIndexRoute,
+}
+
+const AppStaffStaffIdRouteWithChildren = AppStaffStaffIdRoute._addFileChildren(
+  AppStaffStaffIdRouteChildren,
+)
+
+interface AppStaffRouteChildren {
+  AppStaffStaffIdRoute: typeof AppStaffStaffIdRouteWithChildren
+  AppStaffTimeOffRoute: typeof AppStaffTimeOffRoute
+  AppStaffIndexRoute: typeof AppStaffIndexRoute
+}
+
+const AppStaffRouteChildren: AppStaffRouteChildren = {
+  AppStaffStaffIdRoute: AppStaffStaffIdRouteWithChildren,
+  AppStaffTimeOffRoute: AppStaffTimeOffRoute,
+  AppStaffIndexRoute: AppStaffIndexRoute,
+}
+
+const AppStaffRouteWithChildren = AppStaffRoute._addFileChildren(
+  AppStaffRouteChildren,
+)
 
 interface AppRouteChildren {
   AppBillingRoute: typeof AppBillingRoute
   AppBookingPageRoute: typeof AppBookingPageRoute
+  AppBookingRulesRoute: typeof AppBookingRulesRoute
   AppCalendarRoute: typeof AppCalendarRoute
   AppCustomersRoute: typeof AppCustomersRoute
+  AppLocationsRoute: typeof AppLocationsRouteWithChildren
   AppNoAccessRoute: typeof AppNoAccessRoute
   AppReportsRoute: typeof AppReportsRoute
-  AppServicesRoute: typeof AppServicesRoute
+  AppServicesRoute: typeof AppServicesRouteWithChildren
   AppSettingsRoute: typeof AppSettingsRoute
-  AppStaffRoute: typeof AppStaffRoute
+  AppStaffRoute: typeof AppStaffRouteWithChildren
   AppTeamRoute: typeof AppTeamRoute
   AppIndexRoute: typeof AppIndexRoute
 }
@@ -499,13 +865,15 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppBillingRoute: AppBillingRoute,
   AppBookingPageRoute: AppBookingPageRoute,
+  AppBookingRulesRoute: AppBookingRulesRoute,
   AppCalendarRoute: AppCalendarRoute,
   AppCustomersRoute: AppCustomersRoute,
+  AppLocationsRoute: AppLocationsRouteWithChildren,
   AppNoAccessRoute: AppNoAccessRoute,
   AppReportsRoute: AppReportsRoute,
-  AppServicesRoute: AppServicesRoute,
+  AppServicesRoute: AppServicesRouteWithChildren,
   AppSettingsRoute: AppSettingsRoute,
-  AppStaffRoute: AppStaffRoute,
+  AppStaffRoute: AppStaffRouteWithChildren,
   AppTeamRoute: AppTeamRoute,
   AppIndexRoute: AppIndexRoute,
 }

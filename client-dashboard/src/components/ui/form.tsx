@@ -1,4 +1,4 @@
-import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, useId, useState, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
@@ -88,3 +88,71 @@ export const NumberInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTML
     </div>
   )
 })
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
+  return <textarea ref={ref} rows={3} className={cn(control, 'h-auto py-2.5', className)} {...rest} />
+})
+
+/** An amount of money, with the business's currency symbol in front. */
+export const MoneyInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { symbol: string }>(function MoneyInput(
+  { symbol, className, ...rest },
+  ref,
+) {
+  return (
+    <div className="relative">
+      <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-14 text-ink-muted">{symbol}</span>
+      <Input ref={ref} type="number" inputMode="decimal" min={0} step="0.01" className={cn('num', symbol.length > 1 ? 'pl-14' : 'pl-9', className)} {...rest} />
+    </div>
+  )
+})
+
+/** A checkbox with its label and what it means underneath. */
+export function CheckField({ label, hint, className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: ReactNode; hint?: ReactNode }) {
+  const id = useId()
+  return (
+    <div className={cn('flex gap-3', className)}>
+      <input id={id} type="checkbox" aria-describedby={hint ? `${id}-hint` : undefined} className="mt-0.5 size-4.5 shrink-0 accent-primary-solid" {...rest} />
+      <div>
+        <label htmlFor={id} className="cursor-pointer text-14 font-medium text-ink">
+          {label}
+        </label>
+        {hint && (
+          <p id={`${id}-hint`} className="text-12 text-ink-muted">
+            {hint}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** A few exclusive choices side by side: native radio buttons, so arrow keys work, drawn as pills (§4.2). */
+export function Segmented<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: T
+  options: readonly { value: T; label: string }[]
+  onChange: (value: T) => void
+}) {
+  const name = useId()
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-13 font-semibold text-ink">{label}</legend>
+      <div className="inline-flex flex-wrap gap-1 rounded-pill bg-violet-soft p-1">
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="cursor-pointer rounded-pill px-3.5 py-1.5 text-13 font-semibold text-violet-soft-ink has-checked:bg-surface has-checked:text-ink has-checked:shadow-card has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-solid"
+          >
+            <input type="radio" name={name} checked={o.value === value} onChange={() => onChange(o.value)} className="sr-only" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}

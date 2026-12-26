@@ -182,7 +182,7 @@ public sealed partial class TenantProvisioningService(
 
         // 3. Service categories, default booking policy, notification templates and settings.
         var categories = kit.Services.Select(s => s.Category).Distinct(StringComparer.Ordinal)
-            .Select((name, i) => ServiceCategory.Create(name, i)).ToList();
+            .Select((name, i) => ServiceCategory.Create(name, i, now)).ToList();
         db.ServiceCategories.AddRange(categories);
         db.BookingPolicies.Add(BookingPolicy.CreateDefault(
             kit.Policy.MinLeadTimeMinutes, kit.Policy.MaxHorizonDays, kit.Policy.SlotGranularityMinutes, kit.Policy.FreeCancellationHours));
@@ -212,7 +212,7 @@ public sealed partial class TenantProvisioningService(
 
         // 6. "It's just me": the owner is the first bookable staff member, doing every starter service
         //    whenever the business is open, effective from today in the location's zone.
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, TimeZoneInfo.FindSystemTimeZoneById(timeZoneId)).DateTime);
+        var today = IanaTimeZone.LocalDate(timeZoneId, now);
         var displayName = string.IsNullOrWhiteSpace(request.OwnerFirstName)
             ? businessName[..Math.Min(businessName.Length, StaffMember.MaxDisplayNameLength)]
             : firstName;

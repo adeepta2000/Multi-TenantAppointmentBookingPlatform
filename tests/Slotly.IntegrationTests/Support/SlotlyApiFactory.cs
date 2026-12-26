@@ -20,7 +20,8 @@ namespace Slotly.IntegrationTests.Support;
 /// fixture's SQL Server database. Only test infrastructure is swapped in: a JWT signing key, captured
 /// logs, and a call counter around the tenant-resolution store.
 /// </summary>
-public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDictionary<string, string?>? settings = null)
+public sealed class SlotlyApiFactory(
+    SqlServerDatabaseFixture db, IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null)
     : WebApplicationFactory<Program>
 {
     public const string Issuer = "https://api.slotly.test";
@@ -80,13 +81,14 @@ public sealed class SlotlyApiFactory(SqlServerDatabaseFixture db, IReadOnlyDicti
 
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
 
-        builder.ConfigureTestServices(services =>
+        builder.ConfigureTestServices(registrations =>
         {
-            services.RemoveAll<ITenantResolutionStore>();
-            services.AddSingleton<TenantResolutionStore>();
-            services.AddSingleton(sp => new CountingTenantResolutionStore(sp.GetRequiredService<TenantResolutionStore>()));
-            services.AddSingleton<ITenantResolutionStore>(sp => sp.GetRequiredService<CountingTenantResolutionStore>());
-            services.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
+            registrations.RemoveAll<ITenantResolutionStore>();
+            registrations.AddSingleton<TenantResolutionStore>();
+            registrations.AddSingleton(sp => new CountingTenantResolutionStore(sp.GetRequiredService<TenantResolutionStore>()));
+            registrations.AddSingleton<ITenantResolutionStore>(sp => sp.GetRequiredService<CountingTenantResolutionStore>());
+            registrations.AddSingleton<IStartupFilter, TestRemoteIpStartupFilter>();
+            services?.Invoke(registrations);
         });
     }
 

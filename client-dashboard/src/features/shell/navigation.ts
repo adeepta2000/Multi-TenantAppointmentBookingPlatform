@@ -2,9 +2,11 @@ import type { LucideIcon } from 'lucide-react'
 import {
   BarChart3,
   CalendarDays,
+  ClipboardCheck,
   CreditCard,
   Globe,
   LayoutDashboard,
+  MapPin,
   Scissors,
   Settings,
   UserRoundCog,
@@ -44,6 +46,8 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { to: '/services', label: 'Services', icon: Scissors, anyOf: [Permission.ServicesManage] },
       { to: '/staff', label: 'Staff', icon: UserRoundCog, anyOf: [Permission.StaffManage] },
+      { to: '/locations', label: 'Locations', icon: MapPin, anyOf: [Permission.SettingsManage] },
+      { to: '/booking-rules', label: 'Booking rules', icon: ClipboardCheck, anyOf: [Permission.SettingsManage] },
       { to: '/booking-page', label: 'Booking page', icon: Globe, anyOf: [Permission.SettingsManage] },
     ],
   },

@@ -1,20 +1,21 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, Info, Loader2 } from 'lucide-react'
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
-type Tone = 'error' | 'success' | 'info'
+type Tone = 'error' | 'warning' | 'success' | 'info'
 
-/** An inline message. Errors are announced (role="alert"); the rest politely. */
+/** An inline message. Errors and warnings are announced at once (role="alert"); the rest politely. */
 export function Alert({ tone = 'info', title, children, className }: { tone?: Tone; title?: string; children?: ReactNode; className?: string }) {
   const styles: Record<Tone, string> = {
     // The no-show red on a pink tint, the lime pair, the violet pair: all text pairs ≥ 4.5:1.
     error: 'bg-pink-soft text-status-noshow',
+    warning: 'bg-pink-soft text-pink-soft-ink',
     success: 'bg-accent-soft text-accent-soft-ink',
     info: 'bg-violet-soft text-violet-soft-ink',
   }
-  const Icon = tone === 'error' ? AlertCircle : tone === 'success' ? CheckCircle2 : Info
+  const Icon = tone === 'error' ? AlertCircle : tone === 'warning' ? AlertTriangle : tone === 'success' ? CheckCircle2 : Info
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-control px-4 py-3 text-14', styles[tone], className)}>
+    <div role={tone === 'error' || tone === 'warning' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-control px-4 py-3 text-14', styles[tone], className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div>
         {title && <p className="font-semibold">{title}</p>}

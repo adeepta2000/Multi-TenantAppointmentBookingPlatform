@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'onDark'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'onDark'
 type Size = 'md' | 'lg' | 'sm'
 
 const variants: Record<Variant, string> = {
@@ -10,6 +10,8 @@ const variants: Record<Variant, string> = {
   primary: 'bg-primary shadow-button hover:brightness-110 active:brightness-95',
   secondary: 'bg-surface text-ink shadow-card hover:bg-violet-soft',
   ghost: 'text-primary-solid hover:bg-violet-soft',
+  // White on the no-show red: 6.5:1. For the button that carries out a destructive action.
+  danger: 'bg-status-noshow text-white hover:brightness-110',
   onDark: 'text-sidebar-text hover:bg-white/10 hover:text-sidebar-ink',
 }
 

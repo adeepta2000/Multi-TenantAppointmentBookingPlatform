@@ -40,13 +40,22 @@ public sealed class SlotlyDbContext(DbContextOptions<SlotlyDbContext> options, I
     // Scheduling configuration (tenant-scoped)
     public DbSet<Location> Locations => Set<Location>();
     public DbSet<BusinessHours> BusinessHours => Set<BusinessHours>();
+    public DbSet<LocationHoliday> LocationHolidays => Set<LocationHoliday>();
     public DbSet<ServiceCategory> ServiceCategories => Set<ServiceCategory>();
     public DbSet<Service> Services => Set<Service>();
     public DbSet<ServiceLocation> ServiceLocations => Set<ServiceLocation>();
+    public DbSet<ServiceVariant> ServiceVariants => Set<ServiceVariant>();
+    public DbSet<ServiceResourceType> ServiceResourceTypes => Set<ServiceResourceType>();
     public DbSet<StaffMember> StaffMembers => Set<StaffMember>();
     public DbSet<StaffService> StaffServices => Set<StaffService>();
+    public DbSet<StaffServiceVariant> StaffServiceVariants => Set<StaffServiceVariant>();
     public DbSet<StaffSchedule> StaffSchedules => Set<StaffSchedule>();
+    public DbSet<StaffBreak> StaffBreaks => Set<StaffBreak>();
+    public DbSet<StaffTimeOff> StaffTimeOff => Set<StaffTimeOff>();
+    public DbSet<ResourceType> ResourceTypes => Set<ResourceType>();
+    public DbSet<Resource> Resources => Set<Resource>();
     public DbSet<BookingPolicy> BookingPolicies => Set<BookingPolicy>();
+    public DbSet<CustomField> CustomFields => Set<CustomField>();
 
     // Notifications (tenant-scoped)
     public DbSet<NotificationTemplate> NotificationTemplates => Set<NotificationTemplate>();

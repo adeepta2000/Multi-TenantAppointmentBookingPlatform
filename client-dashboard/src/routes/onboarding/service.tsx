@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import { Field, Input, NumberInput } from '@/components/ui/form'
+import { Field, Input, MoneyInput, NumberInput } from '@/components/ui/form'
+import { DurationBar } from '@/components/duration-bar'
 import { Alert, NotWiredYet, Spinner } from '@/components/ui/feedback'
 import { useSession } from '@/lib/auth/session'
+import { currencySymbol } from '@/lib/format'
 import { bookingPageQuery } from '@/lib/queries'
 import { saveService, toServiceDraft, type ServiceDraft } from '@/features/onboarding/api'
-import { DurationBar } from '@/features/onboarding/duration-bar'
 import { requireOnboardingAccess } from '@/features/onboarding/guard'
 import { useOnboarding } from '@/features/onboarding/store'
 import { WizardStep } from '@/features/onboarding/wizard'
@@ -115,19 +116,7 @@ function ServiceForm({
           </Field>
           <Field label="Price" error={touched ? errors.price : null} hint={draft.price === 0 ? 'Shown as free.' : undefined}>
             {(a11y) => (
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-14 text-ink-muted">{symbol}</span>
-                <Input
-                  {...a11y}
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="0.01"
-                  value={draft.price}
-                  onChange={(e) => set('price', Math.max(0, Number(e.target.value) || 0))}
-                  className="num pl-10"
-                />
-              </div>
+              <MoneyInput {...a11y} symbol={symbol} value={draft.price} onChange={(e) => set('price', Math.max(0, Number(e.target.value) || 0))} />
             )}
           </Field>
           <Field label="Buffer before" hint="Setup time before each booking.">
@@ -154,12 +143,4 @@ function ServiceForm({
       </div>
     </WizardStep>
   )
-}
-
-function currencySymbol(currency: string, locale: string): string {
-  try {
-    return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((p) => p.type === 'currency')?.value ?? currency
-  } catch {
-    return currency
-  }
 }

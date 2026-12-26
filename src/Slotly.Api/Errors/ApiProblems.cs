@@ -6,6 +6,7 @@ using Slotly.Api.Observability;
 using Slotly.Application.Abstractions.Tenancy;
 using Slotly.Application.Common;
 using Slotly.Domain.Common;
+using Slotly.Infrastructure.Persistence;
 
 namespace Slotly.Api.Errors;
 
@@ -28,12 +29,12 @@ public static class ApiProblems
     public static IResult Forbidden(string code, string detail) =>
         Problem(StatusCodes.Status403Forbidden, "Forbidden", code, detail);
 
-    public static IResult Problem(int status, string title, string code, string detail) =>
+    public static IResult Problem(int status, string title, string code, string detail, params (string Name, object? Value)[] extensions) =>
         TypedResults.Problem(
             statusCode: status,
             title: title,
             detail: detail,
-            extensions: new Dictionary<string, object?> { [CodeExtension] = code });
+            extensions: new Dictionary<string, object?>(extensions.Select(e => KeyValuePair.Create(e.Name, e.Value))) { [CodeExtension] = code });
 
     /// <summary>Maps an application <see cref="Result{T}"/> failure to its ProblemDetails.</summary>
     public static IResult From<T>(Result<T> result) => result.Status switch
@@ -113,7 +114,7 @@ public sealed class DomainExceptionHandler : IExceptionHandler
     }
 }
 
-/// <summary>Optimistic concurrency (RowVersion) and malformed requests.</summary>
+/// <summary>Optimistic concurrency (RowVersion), lost insert races and malformed requests.</summary>
 public sealed class RequestConflictExceptionHandler : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -122,6 +123,10 @@ public sealed class RequestConflictExceptionHandler : IExceptionHandler
         {
             DbUpdateConcurrencyException => ApiProblems.Problem(
                 StatusCodes.Status409Conflict, "Conflict", "concurrency.conflict", "The record was changed by someone else. Reload it and try again."),
+
+            // Two requests added the same row at once. Services name the constraint where a user can cause it alone.
+            DbUpdateException duplicate when SqlErrors.IsUniqueViolation(duplicate) => ApiProblems.Problem(
+                StatusCodes.Status409Conflict, "Conflict", "concurrency.duplicate", "The same record was just added by someone else. Reload and try again."),
             BadHttpRequestException bad => ApiProblems.Problem(
                 bad.StatusCode, "Bad Request", "request.malformed", "The request could not be read. Check the body and parameters."),
             _ => null,

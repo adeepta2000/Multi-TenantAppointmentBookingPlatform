@@ -9,6 +9,10 @@ public static class SqlErrors
     private const int UniqueIndexViolation = 2601;
     private const int UniqueConstraintViolation = 2627;
 
+    /// <summary>True when the save failed on any unique index or constraint.</summary>
+    public static bool IsUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation };
+
     /// <summary>True when the save failed on the unique index named <paramref name="indexName"/>.</summary>
     public static bool IsUniqueViolation(DbUpdateException exception, string indexName) =>
         exception.InnerException is SqlException { Number: UniqueIndexViolation or UniqueConstraintViolation } sql

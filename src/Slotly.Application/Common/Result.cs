@@ -30,5 +30,9 @@ public sealed record Result<T>(ResultStatus Status, T? Value, string? Code = nul
 
     public static Result<T> Invalid(string code, string message) => new(ResultStatus.Invalid, default, code, message);
 
+    /// <summary>The same failure as the outcome of a wider operation.</summary>
+    public Result<TOther> FailureAs<TOther>() =>
+        IsOk ? throw new InvalidOperationException("Only failures carry over.") : new(Status, default, Code, Message);
+
     public static Result<T> Unauthorized(string code) => new(ResultStatus.Unauthorized, default, code);
 }

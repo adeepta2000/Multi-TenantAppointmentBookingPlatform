@@ -52,6 +52,9 @@ Copy `.env.example` to `.env.local` to change the booking root domain or API bas
   revoke the whole family on reuse, so two tabs must never refresh at once). Sign-out reaches every tab.
 - **Permissions** decide what the UI shows (`useCan`, `requirePermission`, the filtered sidebar). They
   are a courtesy, not a control: the API enforces every permission itself.
+- **Setup screens** (`_app/services`, `_app/staff`, `_app/locations`, `_app/booking-rules`; spec screens
+  32 to 44) share `src/features/setup`: the below-900px message, drafts with one save bar, and an
+  unsaved-changes guard. Times are local wall-clock strings (`HH:mm`), never `Date` objects.
 - **Theme** is `src/styles/theme.css`. Tailwind's default palette, type scale, radii and shadows are
   switched off, so only spec tokens exist and an off-spec class fails to style instead of shipping.
 
@@ -59,10 +62,12 @@ Copy `.env.example` to `.env.local` to change the booking root domain or API bas
 
 | What | Waits for |
 |---|---|
-| Saving hours, the first service and bookable staff in onboarding (drafts feed the preview) | Phase 3 endpoints |
+| Saving hours, the first service and bookable staff in onboarding (drafts feed the preview) | Nothing: the endpoints and setup screens exist, the wizard still has to call them |
 | Real booking page in the step 5 preview, and "Send yourself a test booking" | Phase 5 (`VITE_BOOKING_PAGE_LIVE=true`) |
 | Forgot and reset password | API endpoints + email (phase 8) |
-| Calendar, customers, services, staff, reports, billing pages | Their phases; routes and guards exist |
+| Bookings listed in the schedule warning, time off and deactivation. The API checks for them, but there are none to find yet | Phase 5 bookings table |
+| Staff photo upload | An upload endpoint |
+| Calendar, customers, reports, billing pages | Their phases; routes and guards exist |
 
 Development builds mark every stubbed save on screen with a dashed "Dev note"; production builds don't.
 

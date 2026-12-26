@@ -1,14 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { Scissors } from 'lucide-react'
+import { createFileRoute, Outlet } from '@tanstack/react-router'
 import { requirePermission } from '@/lib/auth/guards'
 import { Permission } from '@/lib/auth/permissions'
-import { ComingSoon } from '@/features/shell/coming-soon'
+import { SetupArea } from '@/features/setup/setup-area'
 
+/** Screens 32-34, 42 and 44: what the business offers. */
 export const Route = createFileRoute('/_app/services')({
   beforeLoad: () => requirePermission(Permission.ServicesManage),
   component: () => (
-    <ComingSoon title="Services" subtitle="What customers can book, with durations, buffers and prices." icon={Scissors} phase={3}>
-      Edit your services, categories, buffers and deposits, with a visual of the real time each booking takes.
-    </ComingSoon>
+    <SetupArea>
+      <Outlet />
+    </SetupArea>
   ),
 })

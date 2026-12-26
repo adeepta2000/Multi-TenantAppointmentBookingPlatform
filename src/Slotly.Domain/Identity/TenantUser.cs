@@ -36,8 +36,8 @@ public sealed class TenantUser : AuditableEntity, ITenantEntity
 
     /// <summary>
     /// Optional link to the bookable staff member this login belongs to. Staff may be bookable without
-    /// any login, and a Staff-role user's "own" calendar is this staff member's. The StaffMembers table
-    /// arrives in phase 3, which adds the foreign key.
+    /// any login, and a Staff-role user's "own" calendar is this staff member's. A staff member has at most
+    /// one login (unique per tenant).
     /// </summary>
     public long? StaffMemberId { get; private set; }
 

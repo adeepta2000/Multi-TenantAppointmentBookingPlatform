@@ -44,13 +44,22 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
         [typeof(ApiKey)] = "table: api_keys (name, prefix and dates; never the key hash)",
         [typeof(Location)] = "table: locations",
         [typeof(BusinessHours)] = "table: business_hours",
+        [typeof(LocationHoliday)] = "table: location_holidays",
         [typeof(ServiceCategory)] = "table: service_categories",
         [typeof(Service)] = "table: services",
         [typeof(ServiceLocation)] = "folded into services.location_ids",
+        [typeof(ServiceVariant)] = "table: service_variants",
+        [typeof(ServiceResourceType)] = "table: service_resource_types",
         [typeof(StaffMember)] = "table: staff",
-        [typeof(StaffService)] = "folded into staff.service_ids",
+        [typeof(StaffService)] = "table: staff_services (ids also folded into staff.service_ids)",
+        [typeof(StaffServiceVariant)] = "folded into staff_services, one row per variant with its own terms",
         [typeof(StaffSchedule)] = "table: staff_schedules",
+        [typeof(StaffBreak)] = "table: staff_breaks",
+        [typeof(StaffTimeOff)] = "table: staff_time_off",
+        [typeof(ResourceType)] = "table: resource_types",
+        [typeof(Resource)] = "table: resources",
         [typeof(BookingPolicy)] = "table: booking_policies",
+        [typeof(CustomField)] = "table: custom_fields",
         [typeof(NotificationTemplate)] = "table: notification_templates",
         [typeof(NotificationSetting)] = "table: notification_settings",
         [typeof(TenantUser)] = "table: users (never the password hash)",
@@ -128,10 +137,13 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
         var locationIds = locations.ToDictionary(l => l.Id, l => l.PublicId);
         var categories = await db.ServiceCategories.AsNoTracking().OrderBy(c => c.DisplayOrder).ToListAsync(ct);
         var categoryNames = categories.ToDictionary(c => c.Id, c => c.Name);
-        var services = await db.Services.AsNoTracking().Include(s => s.Locations).OrderBy(s => s.DisplayOrder).ToListAsync(ct);
+        var services = await db.Services.AsNoTracking().Include(s => s.Locations).Include(s => s.Variants).Include(s => s.ResourceTypes).AsSplitQuery().OrderBy(s => s.DisplayOrder).ToListAsync(ct);
         var serviceIds = services.ToDictionary(s => s.Id, s => s.PublicId);
-        var staff = await db.StaffMembers.AsNoTracking().Include(s => s.Services).Include(s => s.Schedules).OrderBy(s => s.DisplayOrder).ToListAsync(ct);
+        var staff = await db.StaffMembers.AsNoTracking().Include(s => s.Services).ThenInclude(s => s.VariantOverrides).Include(s => s.Schedules).AsSplitQuery().OrderBy(s => s.DisplayOrder).ToListAsync(ct);
         var staffIds = staff.ToDictionary(s => s.Id, s => s.PublicId);
+        var variantIds = services.SelectMany(s => s.Variants).ToDictionary(v => v.Id, v => v.PublicId);
+        var resourceTypes = await db.ResourceTypes.AsNoTracking().OrderBy(t => t.Name).ToListAsync(ct);
+        var resourceTypeIds = resourceTypes.ToDictionary(t => t.Id, t => t.PublicId);
         var roles = await db.Roles.AsNoTracking().Include(r => r.Permissions).OrderBy(r => r.Name).ToListAsync(ct);
         var roleNames = roles.ToDictionary(r => r.Id, r => r.Name);
         var users = await db.TenantUsers.AsNoTracking().Include(u => u.Roles).OrderBy(u => u.Email).ToListAsync(ct);
@@ -143,10 +155,13 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
                 (await db.TenantSettings.AsNoTracking().OrderBy(s => s.Key).ToListAsync(ct)).Select(s => Row(s.Key, s.Value, s.DataType.ToString()))),
             Table("custom_domains", ["domain", "is_verified", "verified_at_utc", "ssl_status"],
                 (await db.TenantDomains.AsNoTracking().OrderBy(d => d.Domain).ToListAsync(ct)).Select(d => Row(d.Domain, d.IsVerified, d.VerifiedAtUtc, d.SslStatus.ToString()))),
-            Table("locations", ["id", "name", "address_line1", "address_line2", "city", "phone", "time_zone", "is_active"],
-                locations.Select(l => Row(l.PublicId, l.Name, l.AddressLine1, l.AddressLine2, l.City, l.Phone, l.TimeZoneId, l.IsActive))),
+            Table("locations", ["id", "name", "address_line1", "address_line2", "city", "phone", "time_zone", "latitude", "longitude", "is_active"],
+                locations.Select(l => Row(l.PublicId, l.Name, l.AddressLine1, l.AddressLine2, l.City, l.Phone, l.TimeZoneId, l.Latitude, l.Longitude, l.IsActive))),
             Table("business_hours", ["location_id", "day_of_week", "open_time_local", "close_time_local", "is_closed"],
                 hours.Select(h => Row(locationIds.GetValueOrDefault(h.LocationId), h.DayOfWeek.ToString(), Time(h.OpenTime), Time(h.CloseTime), h.IsClosed))),
+            Table("location_holidays", ["location_id", "date", "name", "is_full_day", "start_time_local", "end_time_local"],
+                (await db.LocationHolidays.AsNoTracking().OrderBy(h => h.HolidayDate).ToListAsync(ct)).Select(h =>
+                    Row(locationIds.GetValueOrDefault(h.LocationId), Date(h.HolidayDate), h.Name, h.IsFullDay, Time(h.StartTime), Time(h.EndTime)))),
             Table("service_categories", ["name", "display_order", "is_active"],
                 categories.Select(c => Row(c.Name, c.DisplayOrder, c.IsActive))),
             Table("services", ["id", "category", "name", "description", "duration_minutes", "buffer_before_minutes", "buffer_after_minutes",
@@ -155,13 +170,35 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
                     s.DurationMinutes, s.BufferBeforeMinutes, s.BufferAfterMinutes, s.Price, s.DepositType.ToString(), s.DepositValue, s.Capacity,
                     s.ColorHex, s.DeliveryMode.ToString(), s.IsBookableOnline, s.IsActive,
                     string.Join(' ', s.Locations.Select(l => locationIds.GetValueOrDefault(l.LocationId)))))),
-            Table("staff", ["id", "first_name", "last_name", "display_name", "email", "phone", "primary_location_id", "is_bookable_online", "is_active", "service_ids"],
-                staff.Select(s => Row(s.PublicId, s.FirstName, s.LastName, s.DisplayName, s.Email, s.Phone,
+            Table("service_variants", ["id", "service_id", "name", "duration_minutes", "price", "is_active"],
+                services.SelectMany(s => s.Variants.OrderBy(v => v.DisplayOrder).Select(v =>
+                    Row(v.PublicId, s.PublicId, v.Name, v.DurationMinutes, v.Price, v.IsActive)))),
+            Table("resource_types", ["id", "name", "is_active"], resourceTypes.Select(t => Row(t.PublicId, t.Name, t.IsActive))),
+            Table("resources", ["id", "resource_type_id", "location_id", "name", "is_active"],
+                (await db.Resources.AsNoTracking().OrderBy(r => r.Name).ToListAsync(ct)).Select(r =>
+                    Row(r.PublicId, resourceTypeIds.GetValueOrDefault(r.ResourceTypeId), locationIds.GetValueOrDefault(r.LocationId), r.Name, r.IsActive))),
+            Table("service_resource_types", ["service_id", "resource_type_id", "quantity_required"],
+                services.SelectMany(s => s.ResourceTypes.Select(r => Row(s.PublicId, resourceTypeIds.GetValueOrDefault(r.ResourceTypeId), r.QuantityRequired)))),
+            Table("custom_fields", ["id", "service_id", "label", "field_type", "options_json", "is_required", "display_order"],
+                (await db.CustomFields.AsNoTracking().OrderBy(f => f.ServiceId).ThenBy(f => f.DisplayOrder).ToListAsync(ct)).Select(f =>
+                    Row(f.PublicId, f.ServiceId is { } s ? serviceIds.GetValueOrDefault(s) : null, f.Label, f.FieldType.ToString(), f.OptionsJson, f.IsRequired, f.DisplayOrder))),
+            Table("staff", ["id", "first_name", "last_name", "display_name", "email", "phone", "bio", "primary_location_id", "is_bookable_online", "is_active", "service_ids"],
+                staff.Select(s => Row(s.PublicId, s.FirstName, s.LastName, s.DisplayName, s.Email, s.Phone, s.Bio,
                     s.PrimaryLocationId is { } p ? locationIds.GetValueOrDefault(p) : null, s.IsBookableOnline, s.IsActive,
                     string.Join(' ', s.Services.Select(x => serviceIds.GetValueOrDefault(x.ServiceId)))))),
             Table("staff_schedules", ["staff_id", "location_id", "day_of_week", "start_time_local", "end_time_local", "effective_from", "effective_to", "is_active"],
                 staff.SelectMany(s => s.Schedules.OrderBy(x => x.DayOfWeek).Select(x => Row(staffIds[s.Id], locationIds.GetValueOrDefault(x.LocationId),
                     x.DayOfWeek.ToString(), Time(x.StartTime), Time(x.EndTime), Date(x.EffectiveFrom), x.EffectiveTo is { } to ? Date(to) : null, x.IsActive)))),
+            Table("staff_services", ["staff_id", "service_id", "variant_id", "duration_override_minutes", "price_override"],
+                staff.SelectMany(s => s.Services.SelectMany(x =>
+                    x.VariantOverrides.Select(v => Row(s.PublicId, serviceIds.GetValueOrDefault(x.ServiceId), variantIds.GetValueOrDefault(v.ServiceVariantId), v.DurationOverrideMinutes, v.PriceOverride))
+                        .Prepend(Row(s.PublicId, serviceIds.GetValueOrDefault(x.ServiceId), null, x.DurationOverrideMinutes, x.PriceOverride))))),
+            Table("staff_breaks", ["staff_id", "name", "day_of_week", "date", "start_time_local", "end_time_local"],
+                (await db.StaffBreaks.AsNoTracking().OrderBy(b => b.StaffMemberId).ThenBy(b => b.DayOfWeek).ThenBy(b => b.SpecificDate).ToListAsync(ct)).Select(b =>
+                    Row(staffIds.GetValueOrDefault(b.StaffMemberId), b.Name, b.DayOfWeek?.ToString(), b.SpecificDate is { } d ? Date(d) : null, Time(b.StartTime), Time(b.EndTime)))),
+            Table("staff_time_off", ["staff_id", "start_local", "end_local", "is_all_day", "reason", "status", "notes"],
+                (await db.StaffTimeOff.AsNoTracking().OrderBy(t => t.StartDateTimeLocal).ToListAsync(ct)).Select(t =>
+                    Row(staffIds.GetValueOrDefault(t.StaffMemberId), LocalDateTime(t.StartDateTimeLocal), LocalDateTime(t.EndDateTimeLocal), t.IsAllDay, t.Reason, t.Status.ToString(), t.Notes))),
             Table("booking_policies", ["location_id", "min_lead_time_minutes", "max_horizon_days", "same_day_cutoff_local", "slot_granularity_minutes",
                     "slot_mode", "free_cancellation_hours", "late_cancellation_fee_type", "late_cancellation_fee_value", "no_show_fee", "allow_online_reschedule", "any_staff_strategy"],
                 (await db.BookingPolicies.AsNoTracking().ToListAsync(ct)).Select(p => Row(p.LocationId is { } l ? locationIds.GetValueOrDefault(l) : null,
@@ -190,6 +227,9 @@ public sealed class TenantDataExporter(SlotlyDbContext db, ITenantContext tenant
     private static object?[] Row(params object?[] values) => values;
 
     private static string? Time(TimeOnly? t) => t?.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>As text, with no trailing Z: a DateTime cell would be written as UTC, and this is wall-clock time (BR-05).</summary>
+    private static string LocalDateTime(DateTime t) => t.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
 
     private static string Date(DateOnly d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

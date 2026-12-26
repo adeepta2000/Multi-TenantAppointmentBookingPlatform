@@ -45,7 +45,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3">
+      <div className="flex-1 overflow-y-auto px-3 [scrollbar-color:var(--color-sidebar-text)_transparent] [scrollbar-width:thin]">
         {sections.map((section) => (
           <div key={section.label} className="mb-5">
             <p className="px-3 pb-1.5 text-11 font-semibold tracking-wider text-sidebar-text uppercase">{section.label}</p>

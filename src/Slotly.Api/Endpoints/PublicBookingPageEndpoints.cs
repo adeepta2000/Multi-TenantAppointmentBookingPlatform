@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Slotly.Api.Errors;
 using Slotly.Api.Tenancy;
 using Slotly.Application.Abstractions.Storage;
+using Slotly.Domain.Common;
 using Slotly.Domain.Scheduling;
 using Slotly.Domain.Tenancy;
 using Slotly.Infrastructure.Persistence;
@@ -81,7 +82,7 @@ public static class PublicBookingPageEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetBookingPageAsync(SlotlyDbContext db, CancellationToken ct)
+    private static async Task<IResult> GetBookingPageAsync(SlotlyDbContext db, TimeProvider clock, CancellationToken ct)
     {
         var tenant = await db.Tenants.AsNoTracking().SingleOrDefaultAsync(ct);
         if (tenant is null)
@@ -99,7 +100,7 @@ public static class PublicBookingPageEndpoints
 
         if (open)
         {
-            (locations, services, staff, policy) = await LoadCatalogueAsync(db, ct);
+            (locations, services, staff, policy) = await LoadCatalogueAsync(db, clock.GetUtcNow(), ct);
         }
 
         // Bookable means: open for business, and at least one service someone can actually perform.
@@ -129,10 +130,12 @@ public static class PublicBookingPageEndpoints
     }
 
     private static async Task<(IReadOnlyList<BookingPageLocation>, IReadOnlyList<BookingPageService>, IReadOnlyList<BookingPageStaff>, BookingPagePolicy?)> LoadCatalogueAsync(
-        SlotlyDbContext db, CancellationToken ct)
+        SlotlyDbContext db, DateTimeOffset nowUtc, CancellationToken ct)
     {
         var locations = await db.Locations.AsNoTracking().Include(l => l.Hours)
             .Where(l => l.IsActive).OrderBy(l => l.DisplayOrder).ToListAsync(ct);
+
+        var today = locations.ToDictionary(l => l.Id, l => IanaTimeZone.LocalDate(l.TimeZoneId, nowUtc));
 
         var categories = await db.ServiceCategories.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
         var services = await db.Services.AsNoTracking()
@@ -153,7 +156,8 @@ public static class PublicBookingPageEndpoints
             services.Select(s => new BookingPageService(
                 s.PublicId, s.CategoryId is { } c ? categories.GetValueOrDefault(c) : null, s.Name, s.Description,
                 s.DurationMinutes, s.BufferBeforeMinutes, s.BufferAfterMinutes, s.Price, s.DeliveryMode)).ToList(),
-            staff.Where(s => s.Schedules.Any(x => x.IsActive)).Select(s => new BookingPageStaff(
+            // Works here now or later: a schedule that has ended (FR-3.6) no longer makes anyone bookable.
+            staff.Where(s => s.Schedules.Any(x => x.IsActive && today.TryGetValue(x.LocationId, out var date) && (x.EffectiveTo is null || x.EffectiveTo >= date))).Select(s => new BookingPageStaff(
                 s.PublicId, s.DisplayName,
                 s.Services.Where(x => serviceIds.ContainsKey(x.ServiceId)).Select(x => serviceIds[x.ServiceId]).ToList())).ToList(),
             policy);

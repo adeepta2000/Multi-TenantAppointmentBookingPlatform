@@ -7,6 +7,7 @@ using Slotly.Application.Identity;
 using Slotly.Domain.Billing;
 using Slotly.Domain.Identity;
 using Slotly.Domain.Platform;
+using Slotly.Domain.Scheduling;
 using Slotly.Domain.Tenancy;
 using Slotly.Domain.Throwaway;
 using Slotly.Infrastructure.Identity;
@@ -76,7 +77,7 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
     public const string SamPasswordAtB = "sam-at-london-physio-2";
 
     /// <summary>The bookable staff member the Staff-role user of A is linked to (FR-9.6 "own").</summary>
-    public const long LinkedStaffMemberId = 4242;
+    public long LinkedStaffMemberId { get; private set; }
 
     public static readonly IPasswordHasher Hasher = new Pbkdf2PasswordHasher();
 
@@ -141,6 +142,7 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         OwnerOfA = await CreateTenantUserAsync(TenantA, "owner@nadia.example", "owner-of-nadia-salon", SystemRoles.Owner, isOwner: true);
         AdminOfA = await CreateTenantUserAsync(TenantA, "admin@nadia.example", "admin-of-nadia-salon", SystemRoles.Admin);
         ManagerOfA = await CreateTenantUserAsync(TenantA, "manager@nadia.example", "manager-of-nadia-salon", SystemRoles.Manager);
+        LinkedStaffMemberId = await CreateStaffMemberAsync(TenantA, "Rima");
         StaffOfA = await CreateTenantUserAsync(TenantA, "staff@nadia.example", "staff-of-nadia-salon", SystemRoles.Staff, staffMemberId: LinkedStaffMemberId);
         UnlinkedStaffOfA = await CreateTenantUserAsync(TenantA, "unlinked@nadia.example", "unlinked-at-nadia-salon", SystemRoles.Staff);
         SamAtA = await CreateTenantUserAsync(TenantA, SharedEmail, SamPasswordAtA, SystemRoles.Manager);
@@ -171,6 +173,16 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
         var roles = await provisioner.EnsureSystemRolesAsync(CancellationToken.None);
         var user = await provisioner.AddUserAsync(email, password, "Test", email.Split('@')[0], null, roles[systemRole], isOwner, staffMemberId, CancellationToken.None);
         return new SeededUser(tenantId, user.Id, user.PublicId, user.Email, password);
+    }
+
+    /// <summary>A bookable person with no login, no services and no schedule.</summary>
+    public async Task<long> CreateStaffMemberAsync(long tenantId, string firstName)
+    {
+        await using var context = CreateContext(tenantId);
+        var staff = StaffMember.Create(new StaffDetails(firstName), DateTimeOffset.UtcNow);
+        context.StaffMembers.Add(staff);
+        await context.SaveChangesAsync();
+        return staff.Id;
     }
 
     public async Task<string> CreateCustomRoleAsync(long tenantId, string name, string[] permissions)

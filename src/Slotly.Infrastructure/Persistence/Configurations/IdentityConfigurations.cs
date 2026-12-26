@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Slotly.Domain.Common;
 using Slotly.Domain.Identity;
+using Slotly.Domain.Scheduling;
 using Slotly.Shared.Ids;
 
 namespace Slotly.Infrastructure.Persistence.Configurations;
@@ -95,8 +96,13 @@ internal sealed class TenantUserConfiguration : IEntityTypeConfiguration<TenantU
         b.Property(u => u.Phone).HasMaxLength(TenantUser.MaxPhoneLength);
         b.Property(u => u.RowVersion).IsRowVersion();
 
-        // "Whose login is this staff member?" (FR-9.6 scoping). The StaffMembers FK arrives in phase 3.
-        b.HasIndex(u => new { u.TenantId, u.StaffMemberId }).HasFilter("[StaffMemberId] IS NOT NULL");
+        // "Whose login is this staff member?" (FR-9.6 scoping): at most one. The link is optional (FR-3.4),
+        // and the composite key means a login can only ever point at its own tenant's staff.
+        b.HasIndex(u => new { u.TenantId, u.StaffMemberId }).IsUnique().HasFilter("[StaffMemberId] IS NOT NULL");
+        b.HasOne<StaffMember>().WithMany()
+            .HasForeignKey(u => new { u.TenantId, u.StaffMemberId })
+            .HasPrincipalKey(s => new { s.TenantId, s.Id })
+            .OnDelete(DeleteBehavior.Restrict);
 
         b.HasMany(u => u.Roles).WithOne()
             .HasForeignKey(r => new { r.TenantId, r.TenantUserId })

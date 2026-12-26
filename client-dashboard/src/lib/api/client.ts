@@ -29,6 +29,8 @@ export class ApiError extends Error {
   readonly detail: string | null
   readonly errors: Record<string, string[]> | null
   readonly correlationId: string | null
+  /** The whole ProblemDetails body: some problems carry data, such as the bookings that stand in the way (BR-14). */
+  readonly problem: Readonly<Record<string, unknown>>
 
   constructor(init: {
     status: number
@@ -37,6 +39,7 @@ export class ApiError extends Error {
     code?: string | null
     errors?: Record<string, string[]> | null
     correlationId?: string | null
+    problem?: Record<string, unknown>
   }) {
     super(init.detail ?? init.title)
     this.name = 'ApiError'
@@ -46,6 +49,7 @@ export class ApiError extends Error {
     this.code = init.code ?? null
     this.errors = init.errors ?? null
     this.correlationId = init.correlationId ?? null
+    this.problem = init.problem ?? {}
   }
 
   /** The message to show a person: the API's detail when it gave one. */
@@ -144,6 +148,7 @@ async function toApiError(response: Response): Promise<ApiError> {
     code: typeof problem.code === 'string' ? problem.code : null,
     errors: (problem.errors as Record<string, string[]> | undefined) ?? null,
     correlationId: typeof problem.correlationId === 'string' ? problem.correlationId : null,
+    problem,
   })
 }
 
